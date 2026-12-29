@@ -537,61 +537,92 @@
       const capLabel = document.getElementById('radix-cap-val');
       capLabel.textContent = `${capacityBlocks} blks (${capacityBlocks * 16} tok)`;
 
-      const positions = new Map();
-      let leafCursor = 0;
+      // Subtree-width-aware orthographic layout guaranteeing >= 28px horizontal gutter
+      const GUTTER_X = 28;
+      const LEVEL_Y = 88;
+      const BOX_H = 42;
+      const nodeMeta = new Map();
 
-      function assignPos(node, depth) {
-        if (!node.children.length) {
-          const x = leafCursor++;
-          positions.set(node.id, { x, depth, node });
-          return x;
-        }
-        const xs = node.children.map((c) => assignPos(c, depth + 1));
-        const mid = (xs[0] + xs[xs.length - 1]) / 2;
-        positions.set(node.id, { x: mid, depth, node });
-        return mid;
+      function labelFor(n) {
+        const raw = n === rootNode ? 'ROOT // KV_POOL' : n.segs.join(' -> ');
+        return raw.length > 24 ? raw.slice(0, 23) + '...' : raw;
       }
-      assignPos(rootNode, 0);
 
-      const leafCount = Math.max(1, leafCursor);
+      function measureSubtree(n, depth) {
+        const lbl = labelFor(n);
+        const boxW = Math.max(126, Math.ceil(lbl.length * 6.5) + 24);
+        if (!n.children.length) {
+          nodeMeta.set(n.id, { node: n, depth, lbl, boxW, subW: boxW });
+          return boxW;
+        }
+        const childWidths = n.children.map((c) => measureSubtree(c, depth + 1));
+        const childrenTotalW =
+          childWidths.reduce((a, b) => a + b, 0) + GUTTER_X * (n.children.length - 1);
+        const subW = Math.max(boxW, childrenTotalW);
+        nodeMeta.set(n.id, { node: n, depth, lbl, boxW, subW });
+        return subW;
+      }
+
+      const totalTreeW = measureSubtree(rootNode, 0);
+      const positions = new Map();
       let maxDepth = 0;
-      positions.forEach((p) => (maxDepth = Math.max(maxDepth, p.depth)));
 
-      const svgW = Math.max(680, leafCount * 180);
-      const svgH = Math.max(230, (maxDepth + 1) * 82 + 28);
+      function placeNode(n, leftX) {
+        const m = nodeMeta.get(n.id);
+        maxDepth = Math.max(maxDepth, m.depth);
+        const cx = leftX + m.subW / 2;
+        const cy = 32 + m.depth * LEVEL_Y;
+        positions.set(n.id, { cx, cy, ...m });
 
-      const toPx = (pos) => ({
-        cx: ((pos.x + 0.5) / leafCount) * (svgW - 40) + 20,
-        cy: 30 + pos.depth * 80,
-      });
+        if (n.children.length) {
+          const childrenTotalW =
+            n.children.reduce((s, c) => s + nodeMeta.get(c.id).subW, 0) +
+            GUTTER_X * (n.children.length - 1);
+          let cursor = cx - childrenTotalW / 2;
+          n.children.forEach((c) => {
+            placeNode(c, cursor);
+            cursor += nodeMeta.get(c.id).subW + GUTTER_X;
+          });
+        }
+      }
+
+      const PAD_X = 24;
+      placeNode(rootNode, PAD_X);
+
+      const svgW = Math.max(660, Math.ceil(totalTreeW + PAD_X * 2));
+      const svgH = Math.max(240, (maxDepth + 1) * LEVEL_Y + 24);
+
+      // Center tree horizontally if narrower than min width
+      const shiftX = (svgW - (totalTreeW + PAD_X * 2)) / 2;
 
       let edgesSvg = '';
       let nodesSvg = '';
 
       positions.forEach((p) => {
-        const from = toPx(p);
+        const fx = p.cx + shiftX;
+        const fy = p.cy;
         p.node.children.forEach((c) => {
           const cp = positions.get(c.id);
-          const to = toPx(cp);
+          const tx = cp.cx + shiftX;
+          const ty = cp.cy;
           const isHit = lastHitIds.has(c.id);
           const isNew = lastNewIds.has(c.id);
           const stroke = isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--border-strong)';
           const sw = isHit || isNew ? 2.2 : 1.2;
-          const midY = (from.cy + to.cy) / 2;
-          // Orthographic stepped connector
-          edgesSvg += `<polyline points="${from.cx},${from.cy + 19} ${from.cx},${midY} ${to.cx},${midY} ${to.cx},${to.cy - 20}" fill="none" stroke="${stroke}" stroke-width="${sw}" />`;
+          const midY = (fy + BOX_H / 2 + (ty - BOX_H / 2)) / 2;
+          edgesSvg += `<polyline points="${fx},${fy + BOX_H / 2} ${fx},${midY} ${tx},${midY} ${tx},${ty - BOX_H / 2}" fill="none" stroke="${stroke}" stroke-width="${sw}" />`;
         });
       });
 
       positions.forEach((p) => {
-        const { cx, cy } = toPx(p);
+        const cx = p.cx + shiftX;
+        const cy = p.cy;
         const n = p.node;
         const isRoot = n === rootNode;
         const isHit = lastHitIds.has(n.id);
         const isNew = lastNewIds.has(n.id);
 
-        const label = isRoot ? 'ROOT // KV_POOL' : n.segs.join(' -> ');
-        const boxW = Math.min(188, Math.max(114, label.length * 6.3 + 20));
+        const boxW = p.boxW;
         const stroke = isRoot
           ? 'var(--ink-muted)'
           : isHit
@@ -612,17 +643,17 @@
           : `${n.segs.length} BLK · REF=${n.ref}${isHit ? ' · HIT' : isNew ? ' · NEW' : ''}`;
 
         nodesSvg += `
-          <g transform="translate(${cx - boxW / 2}, ${cy - 19})">
-            <rect width="${boxW}" height="38" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isNew ? 1.8 : 1.2}" />
-            <text x="${boxW / 2}" y="15" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${label.length > 26 ? label.slice(0, 25) + '...' : label}</text>
-            <text x="${boxW / 2}" y="30" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="${isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${statusTag}</text>
+          <g transform="translate(${cx - boxW / 2}, ${cy - BOX_H / 2})">
+            <rect width="${boxW}" height="${BOX_H}" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isNew ? 1.8 : 1.2}" />
+            <text x="${boxW / 2}" y="17" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${p.lbl}</text>
+            <text x="${boxW / 2}" y="33" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="${isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${statusTag}</text>
           </g>
         `;
       });
 
       stage.innerHTML = `
         <div style="overflow-x:auto;">
-          <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;min-width:540px;height:${svgH}px;">
+          <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;min-width:${Math.min(svgW, 560)}px;height:${svgH}px;">
             ${edgesSvg}
             ${nodesSvg}
           </svg>
@@ -670,7 +701,9 @@
   }
 
   /* ------------------------------------------------------------------------
-     LAB 03: Chunked Prefill Gantt Timeline & ITL SLO Monitor (HiDPI Canvas)
+     LAB 03: Chunked Prefill Gantt Timeline & Y-Scaled ITL vs 50ms SLO Plot
+     Zero-Overlap Geometry: external HTML legend, fitsInside() bar labels,
+     dedicated lane headers, Y-scaled ITL bars, and interactive hover HUD.
      ------------------------------------------------------------------------ */
   function initChunkedPrefill() {
     const root = document.getElementById('viz-chunked-prefill');
@@ -683,10 +716,13 @@
     const chunkValEl = document.getElementById('cp-chunk-val');
     const promptValEl = document.getElementById('cp-prompt-val');
     const batchValEl = document.getElementById('cp-batch-val');
+    const hudEl = document.getElementById('cp-hover-hud');
     const metricsEl = document.getElementById('cp-metrics');
     const noteEl = document.getElementById('cp-footnote');
 
     let mode = 'chunked';
+    let hoverX = null;
+    let lastSim = null;
 
     function simulate(policy, chunkBudget, promptLen, decodeBatch) {
       const decodeMs = 12 + decodeBatch * 1.1;
@@ -700,7 +736,7 @@
       let t = 0;
 
       for (let i = 0; i < 2; i++) {
-        events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})` });
+        events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})`, detail: `Decode B=${decodeBatch}` });
         t += decodeMs;
         decodeCompletions.push(t);
       }
@@ -710,26 +746,26 @@
 
       if (policy === 'prefill_first') {
         const pfDur = remPrompt * prefillRateMsPerTok;
-        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `MONOLITHIC PREFILL (${promptLen})` });
+        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `PREFILL (${promptLen} TOK)`, detail: `Monolithic Prefill ${promptLen} tok` });
         t += pfDur;
         ttftMs = t - arrivalMs;
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})`, detail: `Decode B=${decodeBatch + 1}` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
       } else if (policy === 'decode_first') {
         for (let i = 0; i < 7 && t < totalHorizon; i++) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})`, detail: `Decode B=${decodeBatch}` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
         const pfDur = remPrompt * prefillRateMsPerTok;
-        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `QUEUED PREFILL (${promptLen})` });
+        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `QUEUED PREFILL (${promptLen})`, detail: `Deferred Prefill ${promptLen} tok` });
         t += pfDur;
         ttftMs = t - arrivalMs;
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})`, detail: `Decode B=${decodeBatch + 1}` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
@@ -737,14 +773,20 @@
         while (remPrompt > 0) {
           const take = Math.min(remPrompt, chunkBudget);
           const stepDur = decodeMs * 0.75 + take * prefillRateMsPerTok + 1.5;
-          events.push({ start: t, end: t + stepDur, type: 'hybrid', label: `P(${take})+D(${decodeBatch})` });
+          events.push({
+            start: t,
+            end: t + stepDur,
+            type: 'hybrid',
+            label: `P${take}+D${decodeBatch}`,
+            detail: `Hybrid Chunk Prefill(${take} tok) + Decode(B=${decodeBatch})`,
+          });
           t += stepDur;
           decodeCompletions.push(t);
           remPrompt -= take;
         }
         ttftMs = t - arrivalMs;
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})`, detail: `Decode B=${decodeBatch + 1}` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
@@ -773,57 +815,77 @@
       batchValEl.textContent = `B = ${decodeBatch}`;
 
       const sim = simulate(mode, chunkBudget, promptLen, decodeBatch);
+      lastSim = sim;
+
       const t = window.getThemeTokens();
-      const { ctx, w, h } = window.setupHiDPICanvas(canvas, 285);
+      const { ctx, w, h } = window.setupHiDPICanvas(canvas, 364);
 
       ctx.fillStyle = t.bg;
       ctx.fillRect(0, 0, w, h);
 
-      const pad = { top: 40, right: 18, bottom: 38, left: 18 };
+      const pad = { top: 24, right: 20, bottom: 44, left: 62 };
       const plotW = w - pad.left - pad.right;
       const maxT = sim.horizon;
       const xOf = (ms) => pad.left + (ms / maxT) * plotW;
 
-      // Time axis grid
-      ctx.strokeStyle = t.gridMajor;
+      // Lane 1 geometry (GPU Execution Gantt)
+      const lane1TitleY = 16;
+      const lane1Y = 26;
+      const lane1H = 48;
+
+      // Lane 2 geometry (Y-scaled ITL bar plot with >= 44px clearance below Lane 1)
+      const lane2TitleY = 114;
+      const lane2Top = 126;
+      const lane2Bot = h - pad.bottom;
+      const lane2H = lane2Bot - lane2Top;
+
+      // Auto-select X tick spacing so adjacent labels keep >= 54px clearance
+      const rawSteps = [25, 50, 100, 150, 200];
+      let xStep = 50;
+      for (const s of rawSteps) {
+        if ((s / maxT) * plotW >= 54) {
+          xStep = s;
+          break;
+        }
+      }
+
+      // Vertical time gridlines spanning both tracks
+      ctx.strokeStyle = t.gridMinor;
       ctx.lineWidth = 1;
       ctx.font = `500 9.5px ${t.fontMono}`;
       ctx.fillStyle = t.muted;
       ctx.textAlign = 'center';
-      for (let ms = 0; ms <= maxT; ms += 50) {
+      for (let ms = 0; ms <= maxT; ms += xStep) {
         const x = xOf(ms);
         ctx.beginPath();
-        ctx.moveTo(x, pad.top - 6);
-        ctx.lineTo(x, h - pad.bottom);
+        ctx.moveTo(x, lane1Y);
+        ctx.lineTo(x, lane1Y + lane1H);
+        ctx.moveTo(x, lane2Top);
+        ctx.lineTo(x, lane2Bot);
         ctx.stroke();
-        ctx.fillText(`${ms}ms`, x, h - pad.bottom + 15);
+        ctx.fillText(`${ms}ms`, x, lane2Bot + 16);
       }
 
-      // Legend
-      const legendItems = [
-        { color: t.sigBw, label: 'Decode Batch' },
-        { color: t.sigCompute, label: 'Monolithic Prefill' },
-        { color: t.sigOk, label: 'Hybrid Chunked (Prefill + Decode)' },
-        { color: t.sigFault, label: 'ITL > 50 ms SLO Breach' },
-      ];
-      let lx = pad.left;
-      ctx.font = `500 10px ${t.fontMono}`;
-      ctx.textAlign = 'left';
-      legendItems.forEach((it) => {
-        ctx.fillStyle = it.color;
-        ctx.fillRect(lx, 12, 9, 9);
-        ctx.fillStyle = t.secondary;
-        ctx.fillText(it.label, lx + 13, 20);
-        lx += ctx.measureText(it.label).width + 26;
-      });
+      ctx.fillStyle = t.secondary;
+      ctx.font = `500 9.5px ${t.fontMono}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('WALL-CLOCK EXECUTION TIME [MS]', pad.left + plotW / 2, h - 8);
 
-      // Lane 1: GPU Execution Stream (Perfetto-style square bars)
-      const laneY = 64;
-      const laneH = 54;
+      // ---- TRACK 01 Header (Left title + Right-aligned Arrival Timestamp: zero collision) ----
       ctx.fillStyle = t.muted;
       ctx.font = `600 9.5px ${t.fontMono}`;
-      ctx.fillText('TRACK 01 // GPU BATCH EXECUTION STREAM', pad.left, laneY - 8);
+      ctx.textAlign = 'left';
+      ctx.fillText('TRACK 01 // GPU BATCH EXECUTION STREAM', pad.left, lane1TitleY);
 
+      ctx.fillStyle = t.sigOrange;
+      ctx.textAlign = 'right';
+      ctx.fillText(`PROMPT ARRIVAL: t=${Math.round(sim.arrivalMs)}ms (${promptLen} TOK)`, pad.left + plotW, lane1TitleY);
+
+      // Frame Track 01
+      ctx.strokeStyle = t.borderStrong;
+      ctx.strokeRect(pad.left, lane1Y, plotW, lane1H);
+
+      // Draw Track 01 execution slices with strict fitsInside() text guard
       sim.events.forEach((ev) => {
         const x1 = xOf(ev.start);
         const x2 = xOf(ev.end);
@@ -831,63 +893,160 @@
         const color = ev.type === 'decode' ? t.sigBw : ev.type === 'prefill' ? t.sigCompute : t.sigOk;
 
         ctx.fillStyle = color;
-        ctx.fillRect(x1, laneY, bw, laneH);
+        ctx.fillRect(x1, lane1Y + 1, bw, lane1H - 2);
 
-        if (bw > 44) {
+        ctx.font = `600 9px ${t.fontMono}`;
+        if (window.VizGeom.fitsInside(ctx, ev.label, bw, 10)) {
           ctx.fillStyle = '#ffffff';
-          ctx.font = `600 9px ${t.fontMono}`;
           ctx.textAlign = 'center';
-          ctx.fillText(ev.label, x1 + bw / 2, laneY + 30);
+          ctx.fillText(ev.label, x1 + bw / 2, lane1Y + lane1H / 2 + 3.5);
         }
       });
 
-      // Arrival Marker
+      // Arrival vertical dashed cursor across both tracks
       const arrX = xOf(sim.arrivalMs);
       ctx.save();
       ctx.strokeStyle = t.sigOrange;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(arrX, laneY - 12);
-      ctx.lineTo(arrX, h - pad.bottom);
+      ctx.moveTo(arrX, lane1Y);
+      ctx.lineTo(arrX, lane2Bot);
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = t.sigOrange;
-      ctx.font = `600 9.5px ${t.fontMono}`;
-      ctx.textAlign = 'left';
-      ctx.fillText(`ARRIVAL (${promptLen} TOK)`, arrX + 5, laneY - 8);
-
-      // Lane 2: Active Decode User Inter-Token Latency (ITL)
-      const itlY = 160;
-      const itlH = 44;
+      // ---- TRACK 02 Header & Y-Scaled ITL Plot ----
       ctx.fillStyle = t.muted;
       ctx.font = `600 9.5px ${t.fontMono}`;
       ctx.textAlign = 'left';
-      ctx.fillText('TRACK 02 // ACTIVE DECODE INTER-TOKEN LATENCY (SLO <= 50 MS)', pad.left, itlY - 8);
+      ctx.fillText('TRACK 02 // ACTIVE DECODE INTER-TOKEN LATENCY (ITL)', pad.left, lane2TitleY);
 
+      const yMaxMs = Math.max(100, Math.ceil((sim.maxITL * 1.18) / 50) * 50);
+      const yOfMs = (ms) => lane2Bot - (Math.min(ms, yMaxMs) / yMaxMs) * lane2H;
+
+      // Y-axis ticks & horizontal gridlines
+      const yTickStep = yMaxMs <= 150 ? 25 : yMaxMs <= 300 ? 50 : 100;
+      ctx.font = `500 9.5px ${t.fontMono}`;
+      for (let ms = 0; ms <= yMaxMs; ms += yTickStep) {
+        const y = yOfMs(ms);
+        ctx.strokeStyle = ms === 0 ? t.borderStrong : t.gridMinor;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = t.muted;
+        ctx.textAlign = 'right';
+        ctx.fillText(`${ms}ms`, pad.left - 8, y + 3.5);
+      }
+
+      // Y-axis rotated label
+      ctx.save();
+      ctx.translate(14, lane2Top + lane2H / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = t.secondary;
+      ctx.font = `500 9px ${t.fontMono}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('ITL [MS]', 0, 0);
+      ctx.restore();
+
+      ctx.strokeStyle = t.borderStrong;
+      ctx.strokeRect(pad.left, lane2Top, plotW, lane2H);
+
+      // Draw ITL vertical bars for each decode completion gap
+      let peakSeg = null;
       sim.itls.forEach((seg) => {
-        const x1 = xOf(seg.from);
-        const x2 = xOf(seg.to);
-        const bw = Math.max(2, x2 - x1 - 1.5);
+        if (!peakSeg || seg.gap > peakSeg.gap) peakSeg = seg;
+        const x1 = xOf(seg.from) + 1;
+        const x2 = xOf(seg.to) - 1;
+        const bw = Math.max(3, x2 - x1);
+        const topY = yOfMs(seg.gap);
+        const bh = Math.max(2, lane2Bot - topY);
         const bad = seg.gap > sim.sloTPOT;
 
         ctx.fillStyle = bad ? t.sigFault : t.sigOk;
-        ctx.globalAlpha = bad ? 0.22 : 0.16;
-        ctx.fillRect(x1, itlY, bw, itlH);
+        ctx.globalAlpha = bad ? 0.85 : 0.72;
+        ctx.fillRect(x1, topY, bw, bh);
         ctx.globalAlpha = 1;
-
-        ctx.strokeStyle = bad ? t.sigFault : t.sigOk;
-        ctx.lineWidth = bad ? 1.8 : 1.1;
-        ctx.strokeRect(x1, itlY, bw, itlH);
-
-        if (bw > 28) {
-          ctx.fillStyle = bad ? t.sigFault : t.sigOk;
-          ctx.font = `600 9.5px ${t.fontMono}`;
-          ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(seg.gap)}ms`, x1 + bw / 2, itlY + 25);
-        }
       });
+
+      // Horizontal 50ms SLO threshold line + boxed non-overlapping right badge
+      const sloY = yOfMs(sim.sloTPOT);
+      ctx.save();
+      ctx.strokeStyle = t.sigFault;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, sloY);
+      ctx.lineTo(pad.left + plotW, sloY);
+      ctx.stroke();
+      ctx.restore();
+
+      const sloTag = 'SLO 50ms';
+      ctx.font = `600 9px ${t.fontMono}`;
+      const sloW = Math.ceil(ctx.measureText(sloTag).width) + 10;
+      const occupiedL2 = [];
+      const l2Bounds = { left: pad.left, right: pad.left + plotW, top: lane2Top, bottom: lane2Bot };
+      const sloBox = window.VizGeom.placeCallout(
+        { x: pad.left + plotW - sloW - 6, y: sloY - 19, w: sloW, h: 16 },
+        occupiedL2,
+        l2Bounds
+      );
+      ctx.fillStyle = t.surface;
+      ctx.strokeStyle = t.sigFault;
+      ctx.lineWidth = 1;
+      ctx.fillRect(sloBox.x, sloBox.y, sloBox.w, sloBox.h);
+      ctx.strokeRect(sloBox.x, sloBox.y, sloBox.w, sloBox.h);
+      ctx.fillStyle = t.sigFault;
+      ctx.textAlign = 'center';
+      ctx.fillText(sloTag, sloBox.x + sloBox.w / 2, sloBox.y + 11);
+
+      // Single collision-free Peak ITL badge
+      if (peakSeg) {
+        const px = (xOf(peakSeg.from) + xOf(peakSeg.to)) / 2;
+        const py = yOfMs(peakSeg.gap);
+        const peakLbl = `MAX ITL: ${Math.round(peakSeg.gap)}ms`;
+        ctx.font = `600 9px ${t.fontMono}`;
+        const pw = Math.ceil(ctx.measureText(peakLbl).width) + 12;
+        const isBad = peakSeg.gap > sim.sloTPOT;
+        const pBox = window.VizGeom.placeCallout(
+          { x: px - pw / 2, y: py - 21, w: pw, h: 17 },
+          occupiedL2,
+          l2Bounds
+        );
+        ctx.fillStyle = t.surface;
+        ctx.strokeStyle = isBad ? t.sigFault : t.sigOk;
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(pBox.x, pBox.y, pBox.w, pBox.h);
+        ctx.strokeRect(pBox.x, pBox.y, pBox.w, pBox.h);
+        ctx.fillStyle = isBad ? t.sigFault : t.sigOk;
+        ctx.textAlign = 'center';
+        ctx.fillText(peakLbl, pBox.x + pBox.w / 2, pBox.y + 11.5);
+      }
+
+      // Hover crosshair + HUD readout
+      if (hoverX !== null && hoverX >= pad.left && hoverX <= pad.left + plotW) {
+        const hoverMs = ((hoverX - pad.left) / plotW) * maxT;
+        ctx.save();
+        ctx.strokeStyle = t.ink;
+        ctx.globalAlpha = 0.4;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(hoverX, lane1Y);
+        ctx.lineTo(hoverX, lane2Bot);
+        ctx.stroke();
+        ctx.restore();
+
+        const ev = sim.events.find((e) => hoverMs >= e.start && hoverMs <= e.end);
+        const itl = sim.itls.find((s) => hoverMs >= s.from && hoverMs <= s.to);
+        if (hudEl) {
+          const evTxt = ev ? `${ev.detail} [${Math.round(ev.start)}..${Math.round(ev.end)}ms, ${(ev.end - ev.start).toFixed(1)}ms]` : 'IDLE';
+          const itlTxt = itl ? `ITL = ${itl.gap.toFixed(1)}ms (${itl.gap > sim.sloTPOT ? 'BREACH' : 'OK'})` : 'ITL = —';
+          hudEl.textContent = `t = ${hoverMs.toFixed(1)}ms | ${evTxt} | ${itlTxt}`;
+        }
+      } else if (hudEl) {
+        hudEl.textContent = 'HOVER TIMELINE FOR EXACT SLICE DURATION & PER-TOKEN ITL READOUT';
+      }
 
       const sloPass = sim.maxITL <= sim.sloTPOT;
       metricsEl.innerHTML = `
@@ -915,10 +1074,10 @@
 
       noteEl.innerHTML =
         mode === 'chunked'
-          ? `<strong>Sarathi Compute Piggybacking:</strong> Slicing the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the same HBM weight load, keeping inter-token latency bounded while amortizing Tensor Core compute.`
+          ? `<strong>Sarathi Compute Piggybacking:</strong> Slicing the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the same HBM weight load, keeping Track 02 ITL bars cleanly below the 50 ms dashed SLO line.`
           : mode === 'prefill_first'
-            ? `<strong>Prefill-First Interference:</strong> Admitting all ${promptLen} prompt tokens atomically freezes all ${decodeBatch} active decode streams for <strong>${Math.round(sim.maxITL)} ms</strong>, breaching the 50 ms TPOT SLO.`
-            : `<strong>Decode-First Starvation:</strong> Deferring prefill inflates incoming TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> while still stalling decode streams once the monolithic prefill executes.`;
+            ? `<strong>Prefill-First Interference:</strong> Admitting all ${promptLen} prompt tokens atomically freezes all ${decodeBatch} active decode streams for <strong>${Math.round(sim.maxITL)} ms</strong>, driving the Track 02 ITL spike well past the 50 ms SLO.`
+            : `<strong>Decode-First Starvation:</strong> Deferring prefill inflates incoming TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> while still spiking Track 02 ITL once the monolithic prefill executes.`;
     }
 
     root.querySelectorAll('[data-cp-mode]').forEach((btn) => {
@@ -928,6 +1087,16 @@
         mode = btn.getAttribute('data-cp-mode');
         draw();
       });
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      hoverX = e.clientX - rect.left;
+      draw();
+    });
+    canvas.addEventListener('mouseleave', () => {
+      hoverX = null;
+      draw();
     });
 
     [chunkSlider, promptSlider, batchSlider].forEach((el) => el.addEventListener('input', draw));

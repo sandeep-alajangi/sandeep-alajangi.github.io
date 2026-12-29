@@ -83,7 +83,7 @@
             <span>SELECT SUBSYSTEM</span>
           </div>
           <div class="cad-canvas-wrap">
-            <svg viewBox="0 0 480 348" width="100%" role="img" aria-label="Orthographic CAD schematic of streamledger, infercore, kvmesh, and hardware roofline layers">
+            <svg viewBox="0 0 540 396" width="100%" role="img" aria-label="Orthographic CAD schematic of streamledger, infercore, kvmesh, and hardware roofline layers">
               <defs>
                 <marker id="cadArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
                   <path d="M0,0.5 L6.5,3.5 L0,6.5 Z" fill="var(--ink-muted)" />
@@ -92,52 +92,52 @@
 
               <!-- Layer 1: kvmesh -->
               <g class="cad-node" data-cad="kvmesh" tabindex="0">
-                <rect class="cad-box" x="14" y="10" width="452" height="58" rx="0" fill="var(--bg-surface)" stroke="var(--sig-orange)" stroke-width="1.8" />
-                <rect x="14" y="10" width="5" height="58" rx="0" fill="var(--sig-orange)" />
-                <text x="28" y="29" font-family="var(--font-mono)" font-size="10.5" font-weight="600" fill="var(--sig-orange)">[L3] KVMESH // DISAGGREGATED SERVING FABRIC</text>
-                <text x="28" y="46" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink)">P/D Disaggregation &middot; Bounded-Load Locality Router &middot; 3-Tier KV</text>
-                <text x="28" y="60" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">P&rarr;D saturation fallback &middot; 256-GPU fleet sim &middot; chaos harness</text>
+                <rect class="cad-box" x="14" y="10" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--sig-orange)" stroke-width="1.8" />
+                <rect x="14" y="10" width="5" height="64" rx="0" fill="var(--sig-orange)" />
+                <text x="30" y="30" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-orange)">[L3] KVMESH // DISAGGREGATED SERVING FABRIC</text>
+                <text x="30" y="48" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">P/D Disaggregation &middot; Bounded-Load Locality Router &middot; 3-Tier KV</text>
+                <text x="30" y="64" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Saturation fallback &middot; 256-GPU fleet simulator &middot; chaos harness</text>
               </g>
 
-              <!-- Bus 1: Layer-wise SHM/TCP KV pipe + 1:1000 dedup ringbuf -->
-              <line x1="150" y1="68" x2="150" y2="96" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <line x1="340" y1="96" x2="340" y2="68" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#cadArrow)" />
-              <text x="157" y="85" font-family="var(--font-mono)" font-size="8.8" fill="var(--ink-muted)">Layer-wise SHM/TCP KV pipe</text>
-              <text x="347" y="85" font-family="var(--font-mono)" font-size="8.8" fill="var(--ink-muted)">1:1000 dedup ringbuf</text>
+              <!-- Bus 1: wide separation between left downward pipe and right upward ringbuf -->
+              <line x1="48" y1="74" x2="48" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
+              <text x="58" y="95" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Layer-wise SHM/TCP KV pipe</text>
+              <line x1="336" y1="108" x2="336" y2="74" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#cadArrow)" />
+              <text x="346" y="95" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">1:1000 dedup ringbuf</text>
 
               <!-- Layer 2: infercore -->
               <g class="cad-node" data-cad="infercore" tabindex="0">
-                <rect class="cad-box" x="14" y="98" width="452" height="58" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="98" width="5" height="58" rx="0" fill="var(--sig-compute)" />
-                <text x="28" y="117" font-family="var(--font-mono)" font-size="10.5" font-weight="600" fill="var(--sig-compute)">[L2] INFERCORE // C++20 SINGLE-NODE ENGINE</text>
-                <text x="28" y="134" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink)">mmap Safetensors &middot; FlashAttention &middot; Paged KV (CoW) &middot; Radix Cache</text>
-                <text x="28" y="148" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Sarathi chunked prefill &middot; Metal MSL / AMX / CUDA &middot; /inferz</text>
+                <rect class="cad-box" x="14" y="112" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+                <rect x="14" y="112" width="5" height="64" rx="0" fill="var(--sig-compute)" />
+                <text x="30" y="132" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-compute)">[L2] INFERCORE // C++20 SINGLE-NODE ENGINE</text>
+                <text x="30" y="150" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">mmap Safetensors &middot; FlashAttention &middot; Paged KV (CoW) &middot; Radix Cache</text>
+                <text x="30" y="166" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Sarathi chunked prefill &middot; Metal MSL / AMX / CUDA &middot; /inferz</text>
               </g>
 
               <!-- Bus 2: Arrow C ABI ptr -->
-              <line x1="150" y1="186" x2="150" y2="158" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="158" y="175" font-family="var(--font-mono)" font-size="8.8" fill="var(--ink-muted)">Arrow C ABI ptr (0-copy) + Merkle root manifest</text>
+              <line x1="48" y1="210" x2="48" y2="176" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
+              <text x="58" y="197" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Arrow C ABI ptr (0-copy) + 32B Merkle root manifest</text>
 
               <!-- Layer 3: streamledger -->
               <g class="cad-node" data-cad="streamledger" tabindex="0">
-                <rect class="cad-box" x="14" y="188" width="452" height="58" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="188" width="5" height="58" rx="0" fill="var(--sig-ok)" />
-                <text x="28" y="207" font-family="var(--font-mono)" font-size="10.5" font-weight="600" fill="var(--sig-ok)">[L1] STREAMLEDGER // ZERO-COPY DATA &amp; LINEAGE</text>
-                <text x="28" y="224" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink)">Arrow C Data Interface &middot; Warm-Start Prefetch &middot; SHA-256 DAG Fusion</text>
-                <text x="28" y="238" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">1,000&times; iterator-init dedup &middot; Merkle provenance &middot; stall attribution</text>
+                <rect class="cad-box" x="14" y="214" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+                <rect x="14" y="214" width="5" height="64" rx="0" fill="var(--sig-ok)" />
+                <text x="30" y="234" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-ok)">[L1] STREAMLEDGER // ZERO-COPY DATA &amp; LINEAGE</text>
+                <text x="30" y="252" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">Arrow C Data Interface &middot; Warm-Start Prefetch &middot; SHA-256 DAG Fusion</text>
+                <text x="30" y="268" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">1,000&times; iterator-init dedup &middot; Merkle provenance &middot; stall attribution</text>
               </g>
 
               <!-- Bus 3: Hardware counters -->
-              <line x1="150" y1="246" x2="150" y2="274" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="158" y="263" font-family="var(--font-mono)" font-size="8.8" fill="var(--ink-muted)">HBM/LPDDR5X bytes &middot; Tensor Core FLOPs &middot; PCIe/NVMe BW</text>
+              <line x1="48" y1="278" x2="48" y2="312" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
+              <text x="58" y="299" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">HBM / LPDDR5X bytes &middot; Tensor Core FLOPs &middot; PCIe / NVMe BW</text>
 
               <!-- Layer 4: Hardware Roofline -->
               <g class="cad-node" data-cad="roofline" tabindex="0">
-                <rect class="cad-box" x="14" y="276" width="452" height="58" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="276" width="5" height="58" rx="0" fill="var(--sig-bw)" />
-                <text x="28" y="295" font-family="var(--font-mono)" font-size="10.5" font-weight="600" fill="var(--sig-bw)">[L0] HARDWARE ROOFLINE &amp; MEMORY BOUNDARIES</text>
-                <text x="28" y="312" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink)">Ridge Point I* = Peak / BW &middot; GQA KV Capacity &middot; Goodput SLOs</text>
-                <text x="28" y="326" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Apple M5 Pro &middot; NVIDIA H100 SXM5 &middot; NVIDIA B200 SXM</text>
+                <rect class="cad-box" x="14" y="316" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
+                <rect x="14" y="316" width="5" height="64" rx="0" fill="var(--sig-bw)" />
+                <text x="30" y="336" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-bw)">[L0] HARDWARE ROOFLINE &amp; MEMORY BOUNDARIES</text>
+                <text x="30" y="354" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">Ridge Point I* = Peak / BW &middot; GQA KV Capacity &middot; Goodput SLOs</text>
+                <text x="30" y="370" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Apple M5 Pro &middot; NVIDIA H100 SXM5 &middot; NVIDIA B200 SXM</text>
               </g>
             </svg>
           </div>
@@ -363,6 +363,49 @@
         <div><strong>PRIOR ROLES:</strong> Directi (SWE, ML Ad Tech, 2017&ndash;2018 &mdash; Redis online scoring APIs &amp; offline ML backtesting) &middot; Goldman Sachs (SWE Intern, 2016)</div>
         <div><strong>EDUCATION:</strong> B.E. Computer Science, Birla Institute of Technology (BIT) Mesra</div>
         <div><strong>ALGORITHMIC CREDENTIALS:</strong> ACM ICPC India Finals Rank 22 &middot; Goldman Sachs All-India Hackathon Rank 1 (2016) &amp; Rank 4 (2015) &middot; Meta Hacker Cup Rank 514</div>
+      </div>
+    </section>
+
+    <!-- ==================== 04 // OFF THE CLOCK ==================== -->
+    <section class="band" id="off-the-clock">
+      <div class="band-head">
+        <h2 class="band-title"><span class="idx">04 //</span>Off the Clock</h2>
+        <span class="band-note">Away from Profilers &amp; Compilers</span>
+      </div>
+
+      <div class="flush-grid-3">
+        <div class="cell">
+          <div class="cell-meta">
+            <span class="spec-tag">FIELD &amp; COURT</span>
+            <span>BAY AREA</span>
+          </div>
+          <h3>Cricket, Soccer &amp; Badminton</h3>
+          <p style="margin-bottom:0;">
+            Weekend cricket leagues, pick-up soccer, and fast badminton rallies. Different arena from distributed systems, same appreciation for timing, anticipation, and clean team execution under pressure.
+          </p>
+        </div>
+
+        <div class="cell">
+          <div class="cell-meta">
+            <span class="spec-tag">PROBLEM SOLVING</span>
+            <span>ALGORITHMS</span>
+          </div>
+          <h3>Competitive Programming Roots</h3>
+          <p style="margin-bottom:0;">
+            Longstanding habit of reducing messy systems questions to tight invariants and cache-friendly data structures—carried forward from ACM ICPC India Finals, Meta Hacker Cup, and national hackathons.
+          </p>
+        </div>
+
+        <div class="cell">
+          <div class="cell-meta">
+            <span class="spec-tag">WORKBENCH</span>
+            <span>SILICON</span>
+          </div>
+          <h3>Hardware &amp; Kernel Tinkering</h3>
+          <p style="margin-bottom:0;">
+            Benchmarking unified memory bandwidth ceilings on local Apple Silicon, inspecting generated Metal shader / SIMD assembly, and validating analytical performance models against live counters.
+          </p>
+        </div>
       </div>
     </section>
   </div>

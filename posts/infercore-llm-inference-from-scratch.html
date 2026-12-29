@@ -238,6 +238,19 @@ struct alignas(64) TensorView {
             </div>
           </div>
 
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-bw);"></span>Decode Batch</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-compute);"></span>Monolithic Prefill</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-ok);"></span>Hybrid Chunked (Prefill + Decode)</span>
+            <span class="viz-legend-item"><span class="viz-swatch dashed" style="color:var(--sig-fault);"></span>50 ms TPOT SLO</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-fault);"></span>ITL SLO Breach</span>
+          </div>
+
+          <div class="viz-hud">
+            <span id="cp-hover-hud">HOVER TIMELINE FOR EXACT SLICE DURATION &amp; PER-TOKEN ITL READOUT</span>
+            <span>UNIT: WALL-CLOCK MS</span>
+          </div>
+
           <div class="viz-stage">
             <canvas class="viz-canvas" id="chunked-canvas" aria-label="Scheduler execution Gantt chart comparing Prefill-First, Decode-First, and Chunked Prefill"></canvas>
           </div>

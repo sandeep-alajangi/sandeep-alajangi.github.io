@@ -397,15 +397,37 @@
       });
       ctx.restore();
 
-      // Ridge point marker
+      // Track occupied callout boxes to guarantee zero overlapping labels
+      const occupied = [];
+      const calloutBounds = {
+        left: pad.left,
+        right: pad.left + plotW,
+        top: pad.top + 22,
+        bottom: pad.top + plotH,
+      };
+
+      // Ridge point marker + collision-checked label
       const ridgeY = yOf(res.peakTflops);
       ctx.fillStyle = t.sigOrange;
       ctx.fillRect(ridgeX - 3.5, ridgeY - 3.5, 7, 7);
-      ctx.font = `600 10px ${t.fontMono}`;
+      const ridgeLabel = `RIDGE I* = ${Math.round(res.ridgeAI)} FLOP/B`;
+      ctx.font = `600 9.5px ${t.fontMono}`;
+      const ridgeW = Math.ceil(ctx.measureText(ridgeLabel).width) + 12;
+      const ridgeRect = window.VizGeom.placeCallout(
+        { x: ridgeX - ridgeW / 2, y: ridgeY - 26, w: ridgeW, h: 18 },
+        occupied,
+        calloutBounds
+      );
+      ctx.fillStyle = t.surface;
+      ctx.strokeStyle = t.sigOrange;
+      ctx.lineWidth = 1;
+      ctx.fillRect(ridgeRect.x, ridgeRect.y, ridgeRect.w, ridgeRect.h);
+      ctx.strokeRect(ridgeRect.x, ridgeRect.y, ridgeRect.w, ridgeRect.h);
+      ctx.fillStyle = t.sigOrange;
       ctx.textAlign = 'center';
-      ctx.fillText(`RIDGE I* = ${Math.round(res.ridgeAI)} FLOP/B`, ridgeX, Math.max(pad.top + 28, ridgeY - 10));
+      ctx.fillText(ridgeLabel, ridgeRect.x + ridgeRect.w / 2, ridgeRect.y + 12.5);
 
-      // Measured sharp-corner callout marker
+      // Measured sharp-corner callout marker with collision avoidance
       function drawMarker(ai, tf, color, line1, line2, preferLeft) {
         const px = xOf(ai);
         const py = yOf(tf);
@@ -428,33 +450,47 @@
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        ctx.font = `600 10px ${t.fontMono}`;
+        ctx.font = `600 9.5px ${t.fontMono}`;
         const w1 = ctx.measureText(line1).width;
-        ctx.font = `500 9.5px ${t.fontMono}`;
+        ctx.font = `500 9px ${t.fontMono}`;
         const w2 = ctx.measureText(line2).width;
         const boxW = Math.ceil(Math.max(w1, w2)) + 16;
         const boxH = 34;
 
-        let bx = preferLeft ? px - boxW - 10 : px + 10;
-        if (bx < pad.left + 4) bx = px + 10;
-        if (bx + boxW > pad.left + plotW - 4) bx = px - boxW - 10;
-        let by = py - 20;
-        if (by < pad.top + 22) by = py + 10;
-        if (by + boxH > pad.top + plotH - 4) by = pad.top + plotH - boxH - 4;
+        const prefX = preferLeft ? px - boxW - 12 : px + 12;
+        const prefY = py - boxH / 2;
+        const box = window.VizGeom.placeCallout(
+          { x: prefX, y: prefY, w: boxW, h: boxH },
+          occupied,
+          calloutBounds
+        );
+
+        // Crisp leader line connecting point to box edge if offset
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.65;
+        const cx = Math.max(box.x, Math.min(px, box.x + box.w));
+        const cy = Math.max(box.y, Math.min(py, box.y + box.h));
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.restore();
 
         ctx.fillStyle = t.surface;
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.2;
-        ctx.fillRect(bx, by, boxW, boxH);
-        ctx.strokeRect(bx, by, boxW, boxH);
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.strokeRect(box.x, box.y, box.w, box.h);
 
         ctx.textAlign = 'left';
         ctx.fillStyle = color;
-        ctx.font = `600 10px ${t.fontMono}`;
-        ctx.fillText(line1, bx + 8, by + 13);
+        ctx.font = `600 9.5px ${t.fontMono}`;
+        ctx.fillText(line1, box.x + 8, box.y + 13);
         ctx.fillStyle = t.secondary;
-        ctx.font = `500 9.5px ${t.fontMono}`;
-        ctx.fillText(line2, bx + 8, by + 27);
+        ctx.font = `500 9px ${t.fontMono}`;
+        ctx.fillText(line2, box.x + 8, box.y + 27);
       }
 
       drawMarker(

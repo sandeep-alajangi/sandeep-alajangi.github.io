@@ -74,6 +74,55 @@
     return { ctx, w, h, dpr };
   };
 
+  /* Shared Zero-Overlap Geometry Guards for all Canvas Instruments */
+  window.VizGeom = {
+    fitsInside(ctx, text, availWidth, pad = 12) {
+      return ctx.measureText(text).width + pad <= availWidth;
+    },
+    rectsOverlap(a, b, margin = 6) {
+      return (
+        a.x < b.x + b.w + margin &&
+        a.x + a.w + margin > b.x &&
+        a.y < b.y + b.h + margin &&
+        a.y + a.h + margin > b.y
+      );
+    },
+    placeCallout(preferred, occupied, bounds) {
+      const clamp = (r) => ({
+        x: Math.max(bounds.left + 4, Math.min(bounds.right - r.w - 4, r.x)),
+        y: Math.max(bounds.top + 4, Math.min(bounds.bottom - r.h - 4, r.y)),
+        w: r.w,
+        h: r.h,
+      });
+      const candidates = [
+        preferred,
+        { ...preferred, y: preferred.y - preferred.h - 10 },
+        { ...preferred, y: preferred.y + preferred.h + 10 },
+        { ...preferred, x: preferred.x - preferred.w - 22 },
+        { ...preferred, x: preferred.x + preferred.w + 22 },
+        { ...preferred, x: preferred.x - preferred.w - 22, y: preferred.y - preferred.h - 10 },
+        { ...preferred, x: preferred.x + preferred.w + 22, y: preferred.y + preferred.h + 10 },
+        { ...preferred, y: bounds.top + 8 },
+        { ...preferred, y: bounds.bottom - preferred.h - 8 },
+      ].map(clamp);
+
+      for (const cand of candidates) {
+        if (!occupied.some((o) => window.VizGeom.rectsOverlap(cand, o, 6))) {
+          occupied.push(cand);
+          return cand;
+        }
+      }
+      // Fallback: shift vertically until clear
+      let fb = clamp(preferred);
+      for (let step = 0; step < 12; step++) {
+        if (!occupied.some((o) => window.VizGeom.rectsOverlap(fb, o, 4))) break;
+        fb = clamp({ ...fb, y: fb.y + 18 });
+      }
+      occupied.push(fb);
+      return fb;
+    },
+  };
+
   function initThemeToggle() {
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
       btn.addEventListener('click', () => {

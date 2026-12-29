@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" data-asset-root="../">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENG-002: Building kvmesh — Disaggregated Prefill–Decode Serving &amp; Tiered KV Fabric — Sandeep Alajangi</title>
+  <meta name="description" content="Systems monograph on kvmesh: layer-wise pipelined zero-copy SHM/TCP KV transfer with saturation fallback, bounded-load prefix locality routing, 3-tier VRAM->RAM->NVMe L* crossover, and 1,000x deduplicated telemetry sidecars." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-stamp">[SA // SYS]</span>
+        <span>SANDEEP ALAJANGI</span>
+      </a>
+      <nav class="nav-links">
+        <a href="../index.html#monographs" class="active">Monographs</a>
+        <a href="../index.html#systems">Systems</a>
+        <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh &nearr;</a>
+        <button class="theme-btn" type="button" data-theme-toggle>CARBON</button>
+      </nav>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="page-frame">
+    <section class="essay-hero">
+      <div class="breadcrumb">
+        <a href="../index.html">INDEX</a> <span>/</span> <span>ENG-002</span> <span>/</span> <span>KVMESH</span>
+      </div>
+      <h1>Building <code>kvmesh</code>: Disaggregated Prefill&ndash;Decode Serving &amp; Tiered KV Fabric</h1>
+      <p class="essay-subtitle">
+        Separating compute-bound Prefill from bandwidth-bound Decode across a cluster via layer-wise pipelined zero-copy SHM/TCP transfers with saturation fallback, bounded-load prefix locality routing, and a 3-tier KV memory hierarchy.
+      </p>
+      <div class="essay-meta">
+        <span>DOC ENG-002 &middot; REV 2.0</span>
+        <span>SANDEEP ALAJANGI</span>
+        <span>19 MIN READ</span>
+        <span class="spec-tag sig-orange">3 INTERACTIVE INSTRUMENTS</span>
+        <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">GITHUB.COM/SANDEEP-ALAJANGI/KVMESH &nearr;</a>
+      </div>
+    </section>
+
+    <div class="essay-grid">
+      <aside class="toc-rail" aria-label="Section Index">
+        <div class="toc-header">
+          <span>INDEX</span>
+          <span class="toc-pct" id="toc-pct">0%</span>
+        </div>
+        <ul class="toc-list" id="toc-list"></ul>
+        <div class="toc-repo-box">
+          <p>Disaggregated router, zero-copy POSIX SHM/TCP transport, 3-tier KV store &amp; 256-GPU sim.</p>
+          <a class="btn btn-primary btn-sm" style="width:100%;justify-content:center;" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh Repo &nearr;</a>
+        </div>
+      </aside>
+
+      <article class="monograph-stream">
+        <h2>1. The Cluster-Scale Colocation Coupling Penalty</h2>
+        <p>
+          Even with Sarathi chunked prefill (<a href="infercore-llm-inference-from-scratch.html">ENG-001</a>), running Prefill and Decode inside identical colocated replicas couples two incompatible hardware topologies across an entire fleet. Prefill wants high compute density with minimal long-lived KV retention; Decode wants wide aggregate HBM bandwidth and large KV capacity pools. Under bursty 16K&ndash;32K agent traffic, colocated clusters either over-provision GPUs to protect TPOT or miss P99 latency targets.
+        </p>
+        <aside class="sidenote">
+          <strong>Disaggregation Principle</strong>
+          Dedicated Prefill (<code>P</code>) and Decode (<code>D</code>) pools scale independently ($N_P : N_D$) to match real prompt-to-output token ratios, eliminating cross-phase interference by construction.
+        </aside>
+        <p>
+          <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><code>kvmesh</code></a> implements a clean-room disaggregated serving fabric in C++20 and Python: layer-wise pipelined zero-copy POSIX SHM and TCP KV transfers (<code>src/transfer/</code>), a bounded-load prefix locality router (<code>src/router/prefix_router.cpp</code>), a 3-tier VRAM&rarr;RAM&rarr;NVMe KV hierarchy, a lock-free 1,000&times; deduplicated telemetry sidecar, a Goodput-per-GPU-$ auto-tuner, and a chaos harness.
+        </p>
+
+        <h2>2. Layer-Wise Pipelined KV Transfer &amp; Saturation Fallback</h2>
+        <p>
+          Disaggregating Prefill from Decode introduces an interconnect cost: for a 70B GQA model in FP16, a 16K-token prompt generates <strong>4.88 GiB</strong> of KV state. Computing all 80 layers first and then bulk-shipping 4.88 GiB over a 50 GB/s link injects a raw <strong>105 ms exposed stall</strong> straight onto TTFT.
+        </p>
+        <p>
+          <code>kvmesh</code> hides nearly all transfer latency via <strong>layer-wise pipelining</strong> (<code>include/kvmesh/pipelined_transfer.hpp</code>). Because layers execute sequentially ($\ell = 0 \dots L-1$), layer $\ell$'s KV slice is finalized the moment layer $\ell$'s attention projection completes—streaming asynchronously over POSIX SHM or TCP while the Prefill accelerator computes layer $\ell + 1$:
+        </p>
+        <div class="math-block" data-eq="1">
+          $$T_{\text{TTFT}}^{\text{pipe}} = \begin{cases} L \cdot T_{\text{comp},\ell} + T_{\text{xfer},\ell} & \text{if } T_{\text{xfer},\ell} \le T_{\text{comp},\ell} \;\;(\text{Hidden Overlap}) \\[6pt] T_{\text{comp},\ell} + L \cdot T_{\text{xfer},\ell} & \text{if } T_{\text{xfer},\ell} > T_{\text{comp},\ell} \;\;(\text{Link Saturated}) \end{cases}$$
+        </div>
+        <p>
+          When $T_{\text{xfer},\ell} \le T_{\text{comp},\ell}$, $(L-1)/L$ (up to 98.7%) of transfer time overlaps underneath compute. If link congestion reverses that inequality, transfer queues diverge linearly across layers. <code>kvmesh</code> measures per-layer arrival skew from monotonic timestamps inside each wire frame and triggers an automatic <strong>Saturation Fallback</strong> to FP8 KV wire compression or local chunked decode.
+        </p>
+
+        <!-- INTERACTIVE LAB 1: P->D PIPELINE -->
+        <div class="viz-card" id="viz-pd-pipeline">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 02.1 // LAYER-WISE ZERO-COPY KV PIPELINE</span>
+              <h3 class="viz-title">Bulk P&rarr;D vs. Layer-Wise Pipelined Transfer &amp; Saturation Fallback</h3>
+            </div>
+            <span class="spec-tag sig-ok" id="pd-status-badge">PIPELINED</span>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="pd-bw">
+                <span>Interconnect BW</span>
+                <span class="ctrl-val" id="pd-bw-val">50 GB/s</span>
+              </label>
+              <input class="ctrl-range" id="pd-bw" type="range" min="10" max="200" step="5" value="50" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="pd-layers">
+                <span>Layers (L)</span>
+                <span class="ctrl-val" id="pd-layers-val">L = 64</span>
+              </label>
+              <input class="ctrl-range" id="pd-layers" type="range" min="16" max="80" step="8" value="64" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="pd-prompt">
+                <span>Prompt Length (S)</span>
+                <span class="ctrl-val" id="pd-prompt-val">8K TOK</span>
+              </label>
+              <input class="ctrl-range" id="pd-prompt" type="range" min="2048" max="32768" step="2048" value="8192" />
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Wire KV Precision</span></span>
+              <div class="btn-group">
+                <button class="seg-btn active" type="button" data-pd-prec="fp16">FP16 (2 B)</button>
+                <button class="seg-btn" type="button" data-pd-prec="fp8">FP8 (1 B)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-compute);"></span>Prefill Layer Compute</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-orange);"></span>Async Layer KV DMA / SHM</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-fault);"></span>Exposed Transfer / Saturation Backlog</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-ok);"></span>Isolated Decode Pool</span>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="pd-canvas" aria-label="Pipelined layer-wise KV transfer vs bulk transfer timeline"></canvas>
+          </div>
+          <div class="viz-metrics" id="pd-metrics"></div>
+          <div class="viz-footnote" id="pd-footnote"></div>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header">
+            <span>Cache-Line Aligned Zero-Copy Wire Header (include/kvmesh/wire_protocol.hpp)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>struct alignas(64) KvLayerFrameHeader {
+  uint32_t magic{0x4B564D53};   // [0..3]   "KVMS" frame magic
+  uint32_t flags;               // [4..7]   BIT0=SHM_ZERO_COPY, BIT1=FP8_WIRE, BIT2=FINAL_LAYER
+  uint64_t request_id;          // [8..15]  Global monotonic request identifier
+  uint32_t layer_idx;           // [16..19] Transformer layer [0..L-1]
+  uint32_t num_tokens;          // [20..23] Sequence tokens in payload
+  uint32_t kv_bytes;            // [24..27] Byte length of (K_l, V_l) slice
+  uint32_t crc32c;              // [28..31] Hardware CRC32C payload checksum
+  uint64_t shm_slot_offset;     // [32..39] Direct POSIX shm ring offset (0 for TCP)
+  uint64_t emit_ts_ns;          // [40..47] Sender monotonic clock for saturation skew detection
+  uint8_t  pad[16];             // [48..63] Pad to 64B cache line
+};</code></pre>
+        </div>
+
+        <h2>3. Prefix-Aware Bounded-Load Locality Routing</h2>
+        <p>
+          Across an $N$-node Prefill pool where each replica maintains its own local Radix tree, routing becomes a joint cache-affinity and queuing problem. Under Zipf-distributed multi-tenant traffic, Round-Robin and Power-of-Two-Choices (P2C) maintain balanced queues but shatter prefix locality (hit rate $\approx 1/N$). Conversely, pure Consistent Hashing maximizes hits until a single hot system prompt saturates one replica's queue.
+        </p>
+        <p>
+          <code>kvmesh</code> implements <strong>Prefix-Aware Bounded-Load Locality Routing</strong> (<code>src/router/prefix_router.cpp</code>): incoming requests hash their canonical token prefix to a primary owner and deterministic secondary replica, routing to the primary while $q_{\text{primary}} \le \tau_{\text{bound}}$ and spilling smoothly to the secondary (then least-loaded P2C) once load spikes exceed the bound.
+        </p>
+
+        <!-- INTERACTIVE LAB 2: LOCALITY ROUTER -->
+        <div class="viz-card" id="viz-locality-router">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 02.2 // CLUSTER PREFIX LOCALITY ROUTER</span>
+              <h3 class="viz-title">Round-Robin vs. P2C vs. Consistent Hash vs. Bounded-Load Locality</h3>
+            </div>
+            <div class="btn-group">
+              <button class="seg-btn" type="button" data-lr-policy="rr">Round-Robin</button>
+              <button class="seg-btn" type="button" data-lr-policy="p2c">P2C</button>
+              <button class="seg-btn" type="button" data-lr-policy="hash">Consistent Hash</button>
+              <button class="seg-btn active" type="button" data-lr-policy="locality">kvmesh Locality</button>
+            </div>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="lr-skew">
+                <span>Prefix Skew (Zipf &alpha;)</span>
+                <span class="ctrl-val" id="lr-skew-val">ZIPF &alpha; = 1.2</span>
+              </label>
+              <input class="ctrl-range" id="lr-skew" type="range" min="0.0" max="1.8" step="0.2" value="1.2" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="lr-load">
+                <span>Cluster Arrival Rate</span>
+                <span class="ctrl-val" id="lr-load-val">140 REQ/S</span>
+              </label>
+              <input class="ctrl-range" id="lr-load" type="range" min="40" max="240" step="20" value="140" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="lr-nodes">
+                <span>Prefill Pool Size (N)</span>
+                <span class="ctrl-val" id="lr-nodes-val">8 NODES</span>
+              </label>
+              <input class="ctrl-range" id="lr-nodes" type="range" min="4" max="12" step="2" value="8" />
+            </div>
+          </div>
+
+          <div class="viz-stage" id="lr-stage"></div>
+          <div class="viz-metrics" id="lr-metrics"></div>
+          <div class="viz-footnote" id="lr-footnote"></div>
+        </div>
+
+        <h2>4. 3-Tier KV Offload &amp; The Prefetch Crossover ($L^*$)</h2>
+        <p>
+          Retaining idle multi-turn conversations in GPU HBM reduces active batch concurrency, while evicting them forces repeated prefill compute. <code>kvmesh</code> manages a 3-tier hierarchy (<strong>HBM &rarr; Pinned Host DRAM &rarr; NVMe SSD</strong>), deciding analytically whether to fetch offloaded KV pages or recompute them from scratch:
+        </p>
+        <div class="math-block" data-eq="2">
+          $$T_{\text{recomp}}(L) = \frac{2 P L + 2 L_{\text{layers}} d \, L^2}{\Pi_{\text{eff}}}, \qquad T_{\text{fetch}}(L) = t_{\text{lat}} + \frac{L \cdot \text{KV}_{\text{tok}}}{\beta_{\text{tier}}}$$
+        </div>
+        <aside class="sidenote">
+          <strong>Why L* Always Exists</strong>
+          Storage transfer latency grows strictly linearly $O(L)$ while causal self-attention compute grows quadratically $O(L^2)$. Above $L^*$, even NVMe reads outrun Tensor Core recomputation.
+        </aside>
+        <p>
+          Solving $T_{\text{fetch}}(L^*) = T_{\text{recomp}}(L^*)$ yields the tier-specific admission threshold $L^*$: prefixes shorter than $L^*$ are discarded on eviction and recomputed on demand; prefixes longer than $L^*$ are demoted cleanly to DRAM or NVMe and prefetched asynchronously on session resumption.
+        </p>
+
+        <!-- INTERACTIVE LAB 3: 3-TIER L* CROSSOVER -->
+        <div class="viz-card" id="viz-tier-crossover">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 02.3 // TIERED KV PREFETCH VS RECOMPUTE</span>
+              <h3 class="viz-title">Host RAM &amp; NVMe Prefetch Crossover Length ($L^*$) Calculator</h3>
+            </div>
+            <span class="spec-tag sig-compute">LOG-LOG LATENCY PLOT</span>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Model Scale</span></span>
+              <div class="btn-group">
+                <button class="seg-btn" type="button" data-tc-model="8b">8B (32:8)</button>
+                <button class="seg-btn active" type="button" data-tc-model="70b">70B (64:8)</button>
+              </div>
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Offloaded KV Format</span></span>
+              <div class="btn-group">
+                <button class="seg-btn active" type="button" data-tc-prec="fp16">FP16 KV</button>
+                <button class="seg-btn" type="button" data-tc-prec="fp8">FP8 KV</button>
+              </div>
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="tc-ram-bw">
+                <span>Host RAM / PCIe BW</span>
+                <span class="ctrl-val" id="tc-ram-val">48 GB/s</span>
+              </label>
+              <input class="ctrl-range" id="tc-ram-bw" type="range" min="16" max="64" step="4" value="48" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="tc-nvme-bw">
+                <span>NVMe SSD Array BW</span>
+                <span class="ctrl-val" id="tc-nvme-val">12 GB/s</span>
+              </label>
+              <input class="ctrl-range" id="tc-nvme-bw" type="range" min="4" max="28" step="2" value="12" />
+            </div>
+          </div>
+
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-fault);"></span>Full Prefill Recompute O(L + L&sup2;)</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-ok);"></span>Host RAM / PCIe Fetch O(L)</span>
+            <span class="viz-legend-item"><span class="viz-swatch dashed" style="color:var(--sig-orange);"></span>NVMe SSD Fetch O(L)</span>
+          </div>
+
+          <div class="viz-hud">
+            <span id="tc-hover-hud">HOVER CURVES FOR EXACT RECOMPUTE VS HOST RAM VS NVME FETCH LATENCY</span>
+            <span>UNIT: MS (LOG10)</span>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="tier-canvas" aria-label="Log-log latency curves comparing prefill recompute against Host RAM and NVMe KV fetch"></canvas>
+          </div>
+          <div class="viz-metrics" id="tc-metrics"></div>
+          <div class="viz-footnote" id="tc-footnote"></div>
+        </div>
+
+        <h2>5. Lock-Free 1,000&times; Sidecar, Auto-Tuner &amp; Empirical Feed</h2>
+        <p>
+          Synchronous telemetry serialization on serving worker threads causes tail latency spikes at high QPS. <code>kvmesh</code> decouples observability through a cache-line-aligned SPSC shared-memory ring buffer (~35 ns write, zero locks, zero syscalls) drained by an out-of-process sidecar performing 1,000&times; structural deduplication across recurring routing templates. Alongside the data plane, a 256-GPU discrete-event fleet simulator sweeps $N_P : N_D$ ratios to maximize Goodput-per-GPU-$, validated under a chaos fault-injection harness (dropped decode nodes, mid-flight SHM stalls, CRC32C bit flips, and Zipf traffic bursts).
+        </p>
+
+        <div class="bench-panel" data-benchmark-project="kvmesh">
+          <div class="bench-head">
+            <div>
+              <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>kvmesh</code></strong>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>kvmesh/benchmarks/results/summary.json</code></div>
+            </div>
+            <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
+          </div>
+          <div class="bench-grid"></div>
+        </div>
+
+        <h2>6. What Breaks at 100&times; Scale</h2>
+        <p>
+          Disaggregated serving removes single-node coupling at the cost of three distributed-systems hazards that dominate once clusters pass hundreds of GPUs:
+        </p>
+        <ul>
+          <li><strong>Cross-Rack Bisection Oversubscription:</strong> Layer-wise pipelining stays hidden inside an NVLink domain or non-blocking InfiniBand rail, but crossing an oversubscribed top-of-rack Ethernet spine during bursty RAG traffic triggers simultaneous link saturation across multiple P&rarr;D flows. Explicit admission pacing and automatic FP8 wire fallback prevent congestion collapse.</li>
+          <li><strong>Router Prefix-Index Staleness:</strong> Maintaining global real-time Radix tree state across 128 Prefill nodes incurs control-plane broadcast overhead. <code>kvmesh</code> tolerates bounded staleness via periodic compact Bloom/prefix-hash heartbeats rather than synchronous consensus on every cache eviction.</li>
+          <li><strong>Mid-Transfer Decode Node Failure:</strong> If a destination Decode replica crashes after receiving layers $0 \dots 47$, the Prefill node must abort its DMA ring cleanly without leaking pinned SHM slots and reroute or recompute transparently within the request's TTFT budget.</li>
+        </ul>
+
+        <nav class="essay-nav" aria-label="Monograph Navigation">
+          <a class="essay-nav-card" href="infercore-llm-inference-from-scratch.html">
+            <div class="essay-nav-dir">&larr; PREV // ENG-001</div>
+            <div class="essay-nav-title">Building infercore: C++20 LLM Inference from First Principles</div>
+          </a>
+          <a class="essay-nav-card" href="streamledger-zero-copy-data-lineage.html">
+            <div class="essay-nav-dir">NEXT // ENG-003 &rarr;</div>
+            <div class="essay-nav-title">Building streamledger: Zero-Copy Arrow &amp; Merkle Lineage</div>
+          </a>
+        </nav>
+      </article>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>ENG-002 // KVMESH &middot; PRESS <kbd>T</kbd> FOR PAPER/CARBON</span>
+      <div class="footer-links">
+        <a href="../index.html">Index</a>
+        <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh</a>
+        <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="../assets/js/site.js"></script>
+  <script src="../assets/js/viz-kvmesh.js"></script>
+</body>
+</html>

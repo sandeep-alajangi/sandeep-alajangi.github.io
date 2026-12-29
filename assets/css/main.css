@@ -1351,6 +1351,45 @@ tr:last-child td {
   color: var(--ink-muted);
 }
 
+.viz-legend {
+  padding: 7px 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-secondary);
+  letter-spacing: 0.03em;
+}
+
+.viz-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.viz-swatch {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.viz-swatch.dashed {
+  height: 0;
+  border-top: 2px dashed currentColor;
+  width: 14px;
+}
+
+.viz-swatch.hollow {
+  border: 1.5px solid currentColor;
+  background: transparent;
+  border-radius: 50%;
+}
+
 .viz-stage {
   padding: 14px 16px;
   background: var(--bg-viz-stage);
