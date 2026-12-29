@@ -160,20 +160,29 @@
 
         <div class="code-wrap">
           <div class="code-header">
-            <span>Lock-Free Collective Ring Work Descriptor (include/meshgrad/miniccl.hpp)</span>
+            <span>miniCCL Rank Config &amp; Hockney &alpha;&ndash;&beta; Model &mdash; <a href="https://github.com/sandeep-alajangi/meshgrad/blob/main/include/meshgrad/miniccl.hpp#L37-L119" target="_blank" rel="noopener" style="color:inherit;">include/meshgrad/miniccl.hpp#L37-L119</a></span>
             <button class="copy-btn" type="button">Copy</button>
           </div>
-          <pre><code>struct alignas(64) RingWorkDescriptor {
-  uint64_t comm_id;            // [0..7]   Communicator group epoch identifier
-  uint32_t op_kind;            // [8..11]  ALLREDUCE_RING | ALLREDUCE_RHD | REDUCESCATTER | ALLGATHER
-  uint32_t dtype;              // [12..15] FP32 | BF16 | FP16 | FP8
-  uint64_t src_shm_offset;     // [16..23] Zero-copy POSIX shm / RDMA MR source offset
-  uint64_t dst_shm_offset;     // [24..31] Zero-copy destination offset
-  uint64_t elem_count;         // [32..39] Total tensor elements across all N chunks
-  uint32_t chunk_bytes;        // [40..43] Pipelined slice width (M / N, 64B aligned)
-  uint32_t flags;              // [44..47] BIT0=ASYNC_STREAM, BIT1=VERIFY_CRC32C
-  uint64_t submit_ts_ns;       // [48..55] Monotonic launch clock for comm-compute overlap trace
-  uint8_t  pad[8];             // [56..63] Pad to single 64B cache line
+          <pre><code>struct CommConfig {
+  int rank = 0;
+  int world_size = 1;
+  TransportKind transport = TransportKind::PosixShm; // InProcess | PosixShm | Tcp
+  std::string rendezvous_id = "meshgrad_default";
+  std::string tcp_host = "127.0.0.1";
+  uint16_t tcp_base_port = 29500;
+  size_t slot_bytes = 512 * 1024;           // 512 KiB per SPSC slot (2 slots = 1 MiB/channel)
+  size_t auto_crossover_bytes = 256 * 1024; // Heuristic crossover between Rabenseifner and Ring
+};
+
+struct AlphaBetaModel {
+  double alpha_us = 1.5;                    // Per-message startup latency (microseconds)
+  double bw_gbps = 20.0;                    // Effective unidirectional link BW (GB/s)
+  double gamma_ns_per_byte = 0;             // Optional per-byte reduction cost (ns/byte)
+
+  [[nodiscard]] double predict_ring_allreduce_us(int N, size_t bytes) const noexcept;
+  [[nodiscard]] double predict_rabenseifner_allreduce_us(int N, size_t bytes) const noexcept;
+  [[nodiscard]] double predict_tree_allreduce_us(int N, size_t bytes) const noexcept;
+  [[nodiscard]] double predict_all_to_all_us(int N, size_t total_bytes_per_rank) const noexcept;
 };</code></pre>
         </div>
 
@@ -270,7 +279,7 @@
           $$\text{ETTR} = 1 - \frac{t_{\text{ckpt,stall}}}{T_{\text{ckpt}}} - \frac{T_{\text{ckpt}}/2 + t_{\text{restart}}}{\text{MTBF}}$$
         </div>
         <p>
-          Synchronous checkpointing stops training for $t_{\text{ckpt,stall}} = 30\text{–}180\text{ s}$ while dumping sharded optimizer states to distributed storage, forcing infrequent checkpoints ($T_{\text{ckpt}}$ large) and high lost progress on failure. <code>meshgrad</code> decouples persistence into two stages: (1) a sub-second <strong>device-to-pinned-host snapshot</strong> into a double-buffered CPU RAM arena during the optimizer step boundary, followed by (2) background asynchronous NVMe/object-store serialization with per-shard CRC32C checksums while training resumes on the very next step—cutting checkpoint stall time by two orders of magnitude and keeping Effective Training Time Ratio (ETTR) above 97%.
+          Synchronous checkpointing stops training for $t_{\text{ckpt,stall}} = 30\text{–}180\text{ s}$ while dumping sharded optimizer states to distributed storage, forcing infrequent checkpoints ($T_{\text{ckpt}}$ large) and high lost progress on failure. <code>meshgrad</code> decouples persistence into two stages: (1) a sub-second <strong>device-to-pinned-host snapshot</strong> into a double-buffered CPU RAM arena during the optimizer step boundary, followed by (2) background asynchronous NVMe/object-store serialization with per-shard IEEE 802.3 CRC32 checksums while training resumes on the very next step—cutting checkpoint stall time by two orders of magnitude and keeping Effective Training Time Ratio (ETTR) above 97%.
         </p>
 
         <h2>5. Empirical Hardware Benchmark Ledger</h2>
@@ -290,7 +299,7 @@
           Moving from a single-pod collective ring to a multi-thousand-chip training job exposes three second-order failure modes that dominate tail step latency:
         </p>
         <ul>
-          <li><strong>Single-Straggler Barrier Amplification:</strong> Because every synchronous <code>AllReduce</code> or <code>ReduceScatter</code> acts as a global barrier across $N$ ranks, a single thermally throttled GPU or noisy NIC port stalling 1% of steps by 20 ms degrades throughput across 100% of the cluster simultaneously. Real-time per-rank collective skew tracing (<code>submit_ts_ns</code> inside <code>RingWorkDescriptor</code>) is required to isolate and drain slow nodes automatically.</li>
+          <li><strong>Single-Straggler Barrier Amplification:</strong> Because every synchronous <code>AllReduce</code> or <code>ReduceScatter</code> acts as a global barrier across $N$ ranks, a single thermally throttled GPU or noisy NIC port stalling 1% of steps by 20 ms degrades throughput across 100% of the cluster simultaneously. Real-time per-rank collective skew tracing (via <code>CommStats</code> and rank-level barrier timers) is required to isolate and drain slow nodes automatically.</li>
           <li><strong>MoE All-to-All Load Skew &amp; Routing Collapse:</strong> Equation (2) assumes uniform token distribution across experts. When gating networks route 40% of tokens to two hot experts, pair-wise <code>All-to-All</code> becomes incast-congested on destination ports unless capacity-factor token dropping or auxiliary load-balancing losses cap per-expert skew.</li>
           <li><strong>Host Memory Contention During Async Checkpointing:</strong> Streaming multi-hundred-gigabyte AdamW optimizer snapshots into pinned host RAM while <code>streamledger</code> data workers prefetch multimodal shards competes directly for host DDR bandwidth and PCIe root-complex lanes—requiring explicit I/O bandwidth pacing on background checkpoint flushes.</li>
         </ul>

@@ -541,9 +541,9 @@
         ctx.fillRect(x1, y + 1, bw, stageRowH - 2);
 
         const lbl = `${b.type}${b.mb}`;
-        ctx.font = `600 8.5px ${t.fontMono}`;
+        ctx.font = `600 9px ${t.fontMono}`;
         if (window.VizGeom.fitsInside(ctx, lbl, bw, 6) && stageRowH >= 18) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = t.isDark ? '#0B0D0E' : '#ffffff';
           ctx.textAlign = 'center';
           ctx.fillText(lbl, x1 + bw / 2, y + stageRowH / 2 + 3);
         }
@@ -588,10 +588,10 @@
         const cw = Math.max(2, cx2 - cx1 - 1.5);
         ctx.fillStyle = t.sigCompute;
         ctx.fillRect(cx1, track2Top + 1, cw, 19);
-        ctx.font = `600 8.5px ${t.fontMono}`;
+        ctx.font = `600 9px ${t.fontMono}`;
         const cl = `L${sp.l} COMP`;
         if (window.VizGeom.fitsInside(ctx, cl, cw, 8)) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = t.isDark ? '#0B0D0E' : '#ffffff';
           ctx.textAlign = 'center';
           ctx.fillText(cl, cx1 + cw / 2, track2Top + 14);
         }
@@ -604,7 +604,7 @@
         ctx.fillRect(kx1, track2Top + 27, kw, 19);
         const kl = `L${sp.l} AG/RS`;
         if (window.VizGeom.fitsInside(ctx, kl, kw, 8)) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = t.isDark && !isStall ? '#0B0D0E' : '#ffffff';
           ctx.textAlign = 'center';
           ctx.fillText(kl, kx1 + kw / 2, track2Top + 40);
         }

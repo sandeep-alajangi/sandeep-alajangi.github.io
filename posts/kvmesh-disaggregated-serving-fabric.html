@@ -69,12 +69,12 @@
           Dedicated Prefill (<code>P</code>) and Decode (<code>D</code>) pools scale independently ($N_P : N_D$) to match real prompt-to-output token ratios, eliminating cross-phase interference by construction.
         </aside>
         <p>
-          <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><code>kvmesh</code></a> implements a clean-room disaggregated serving fabric in C++20 and Python: layer-wise pipelined zero-copy POSIX SHM and TCP KV transfers (<code>src/transfer/</code>), a bounded-load prefix locality router (<code>src/router/prefix_router.cpp</code>), a 3-tier VRAM&rarr;RAM&rarr;NVMe KV hierarchy, a lock-free 1,000&times; deduplicated telemetry sidecar, a Goodput-per-GPU-$ auto-tuner, and a chaos harness.
+          <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><code>kvmesh</code></a> implements a clean-room disaggregated serving fabric in C++20 and Python: layer-wise pipelined zero-copy POSIX SHM and TCP KV transfers (<code>src/transfer/</code>), a bounded-load prefix locality router (<code>src/router/prefix_router.cpp</code>), a 3-tier VRAM&rarr;RAM&rarr;NVMe KV hierarchy, a lock-free 1,000&times; deduplicated telemetry sidecar, a Goodput-per-GPU-Dollar auto-tuner, and a chaos harness.
         </p>
 
         <h2>2. Layer-Wise Pipelined KV Transfer &amp; Saturation Fallback</h2>
         <p>
-          Disaggregating Prefill from Decode introduces an interconnect cost: for a 70B GQA model in FP16, a 16K-token prompt generates <strong>4.88 GiB</strong> of KV state. Computing all 80 layers first and then bulk-shipping 4.88 GiB over a 50 GB/s link injects a raw <strong>105 ms exposed stall</strong> straight onto TTFT.
+          Disaggregating Prefill from Decode introduces an interconnect cost: for a 70B GQA model in FP16, a 16,384-token prompt generates <strong>5.00 GiB</strong> of KV state ($16{,}384 \times 320\text{ KiB}$). Computing all 80 layers first and then bulk-shipping 5.00 GiB over a 50 GB/s link injects a raw <strong>107 ms exposed stall</strong> straight onto TTFT.
         </p>
         <p>
           <code>kvmesh</code> hides nearly all transfer latency via <strong>layer-wise pipelining</strong> (<code>include/kvmesh/pipelined_transfer.hpp</code>). Because layers execute sequentially ($\ell = 0 \dots L-1$), layer $\ell$'s KV slice is finalized the moment layer $\ell$'s attention projection completes—streaming asynchronously over POSIX SHM or TCP while the Prefill accelerator computes layer $\ell + 1$:
@@ -143,20 +143,35 @@
 
         <div class="code-wrap">
           <div class="code-header">
-            <span>Cache-Line Aligned Zero-Copy Wire Header (include/kvmesh/wire_protocol.hpp)</span>
+            <span>Zero-Copy Wire Headers (32B + 48B = 80B) &mdash; <a href="https://github.com/sandeep-alajangi/kvmesh/blob/main/include/kvmesh/wire_protocol.hpp#L117-L154" target="_blank" rel="noopener" style="color:inherit;">include/kvmesh/wire_protocol.hpp#L117-L154</a></span>
             <button class="copy-btn" type="button">Copy</button>
           </div>
-          <pre><code>struct alignas(64) KvLayerFrameHeader {
-  uint32_t magic{0x4B564D53};   // [0..3]   "KVMS" frame magic
-  uint32_t flags;               // [4..7]   BIT0=SHM_ZERO_COPY, BIT1=FP8_WIRE, BIT2=FINAL_LAYER
-  uint64_t request_id;          // [8..15]  Global monotonic request identifier
-  uint32_t layer_idx;           // [16..19] Transformer layer [0..L-1]
-  uint32_t num_tokens;          // [20..23] Sequence tokens in payload
-  uint32_t kv_bytes;            // [24..27] Byte length of (K_l, V_l) slice
-  uint32_t crc32c;              // [28..31] Hardware CRC32C payload checksum
-  uint64_t shm_slot_offset;     // [32..39] Direct POSIX shm ring offset (0 for TCP)
-  uint64_t emit_ts_ns;          // [40..47] Sender monotonic clock for saturation skew detection
-  uint8_t  pad[16];             // [48..63] Pad to 64B cache line
+          <pre><code>// 32-byte outer frame header: magic = 0x4B564D31u ("KVM1"), IEEE 802.3 CRC32 (0xEDB88320)
+struct FrameHeader {
+  uint32_t magic = kWireMagic;            // [0..4)   0x4B564D31u ("KVM1")
+  uint16_t version = kWireVersion;        // [4..6)   Protocol version (1)
+  MessageType msg_type = MessageType::kKvLayerChunk;
+  uint8_t flags = kFrameFlagVerifyCrc;    // [7]      FrameFlags bitmask
+  uint32_t payload_len = 0;               // [8..12)  Bytes following FrameHeader
+  uint32_t reserved = 0;
+  uint64_t seq_id = 0;                    // [16..24) Monotonic frame sequence ID
+  uint32_t header_crc32 = 0;              // [24..28) IEEE 802.3 CRC32 over [0..24)
+  uint32_t payload_crc32 = 0;             // [28..32) IEEE 802.3 CRC32 over payload
+};
+
+// 48-byte KV layer chunk sub-header (32B + 48B = 80B keeps KV payload 16B aligned)
+struct KvLayerChunkHeader {
+  uint64_t request_id = 0;
+  uint32_t layer_id = 0;
+  uint32_t num_layers = 0;
+  uint32_t token_start = 0;
+  uint32_t num_tokens = 0;
+  uint16_t n_kv_heads = 0;
+  uint16_t head_dim = 0;
+  uint16_t dtype_bytes = 2;               // FP16/BF16 = 2, FP8 = 1
+  uint16_t chunk_flags = 0;
+  uint64_t kv_bytes = 0;                  // 2 * n_kv_heads * head_dim * num_tokens * dtype_bytes
+  uint64_t emit_timestamp_ns = 0;         // Monotonic clock for saturation-skew detection
 };</code></pre>
         </div>
 
@@ -288,7 +303,7 @@
 
         <h2>5. Lock-Free 1,000&times; Sidecar, Auto-Tuner &amp; Empirical Feed</h2>
         <p>
-          Synchronous telemetry serialization on serving worker threads causes tail latency spikes at high QPS. <code>kvmesh</code> decouples observability through a cache-line-aligned SPSC shared-memory ring buffer (~35 ns write, zero locks, zero syscalls) drained by an out-of-process sidecar performing 1,000&times; structural deduplication across recurring routing templates. Alongside the data plane, a 256-GPU discrete-event fleet simulator sweeps $N_P : N_D$ ratios to maximize Goodput-per-GPU-$, validated under a chaos fault-injection harness (dropped decode nodes, mid-flight SHM stalls, CRC32C bit flips, and Zipf traffic bursts).
+          Synchronous telemetry serialization on serving worker threads causes tail latency spikes at high QPS. <code>kvmesh</code> decouples observability through a cache-line-aligned SPSC shared-memory ring buffer (<strong>1.8 ns</strong> SPSC push/pop, zero locks, zero syscalls) drained by an out-of-process sidecar performing up to 2,500&times; structural deduplication across recurring routing templates. Alongside the data plane, a 256-GPU discrete-event fleet simulator sweeps $N_P : N_D$ ratios to maximize Goodput-per-GPU-Dollar, validated under a chaos fault-injection harness (dropped decode nodes, mid-flight SHM stalls, IEEE 802.3 CRC32 bit flips, and Zipf traffic bursts).
         </p>
 
         <div class="bench-panel" data-benchmark-project="kvmesh">

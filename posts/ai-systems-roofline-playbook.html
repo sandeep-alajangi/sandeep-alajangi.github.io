@@ -186,7 +186,7 @@
         </div>
         <aside class="sidenote">
           <strong>W4A16 Trap</strong>
-          Weight-only INT4 quantization (W4A16) shrinks off-chip bytes $b_w$ from 2.0 B to 0.5625 B (g128 scales), cutting batch-1 decode latency by ~3.5&times;. However, weights dequantize into FP16 registers before matmul, so compute-bound prefill remains capped at the <strong>FP16</strong> Tensor Core roof (989 TF/s on H100), not FP8 or FP4.
+          Weight-only INT4 quantization (W4A16, g32 scales) shrinks off-chip bytes $b_w$ from 2.0 B to 0.5625 B ($0.5 + 2/32$), cutting batch-1 decode latency by ~3.5&times;. However, weights dequantize into FP16 registers before matmul, so compute-bound prefill remains capped at the <strong>FP16</strong> Tensor Core roof (989 TF/s on H100), not FP8 or FP4.
         </aside>
         <p>
           During Decode, each sequence generates 1 token per forward pass, reducing every linear projection to a skinny matrix-vector product (GEMV) while attention scans all $S$ cached key/value entries per active request:
@@ -195,7 +195,7 @@
           $$F_{\text{dec}} = 2 P B + 4 L B S d, \qquad Q_{\text{dec}} \approx P b_w + B S \cdot \text{KV}_{\text{tok}}$$
         </div>
         <p>
-          Setting $B = 1$ with short context $S$ isolates the linear projection intensity: $I_{\text{dec}}(B{=}1) \approx 2 / b_w$, yielding <strong>1.0 FLOP/B</strong> in BF16, <strong>2.0 FLOP/B</strong> in FP8, and <strong>3.56 FLOP/B</strong> in W4A16 g128. Because $I_{\text{dec}}$ is independent of parameter count $P$, scaling from 8B to 70B leaves batch-1 decode pinned at the exact same 1.0 FLOP/B coordinate.
+          Setting $B = 1$ with short context $S$ isolates the linear projection intensity: $I_{\text{dec}}(B{=}1) \approx 2 / b_w$, yielding <strong>1.0 FLOP/B</strong> in BF16, <strong>2.0 FLOP/B</strong> in FP8, and <strong>3.56 FLOP/B</strong> in W4A16 g32. Because $I_{\text{dec}}$ is independent of parameter count $P$, scaling from 8B to 70B leaves batch-1 decode pinned at the exact same 1.0 FLOP/B coordinate.
         </p>
 
         <h2>4. KV-Cache Byte Layout &amp; GQA Capacity Physics</h2>
@@ -224,23 +224,23 @@
                 <td>28</td>
                 <td>12 : 2 (6&times;)</td>
                 <td>28 KiB</td>
-                <td>0.85 GiB</td>
-                <td>374 seqs</td>
+                <td>0.88 GiB</td>
+                <td>365 seqs</td>
               </tr>
               <tr>
                 <td>8B Dense</td>
                 <td>32</td>
                 <td>32 : 8 (4&times;)</td>
                 <td>128 KiB</td>
-                <td>3.91 GiB</td>
-                <td>81 seqs</td>
+                <td>4.00 GiB</td>
+                <td>80 seqs</td>
               </tr>
               <tr>
                 <td>70B Dense</td>
                 <td>80</td>
                 <td>64 : 8 (8&times;)</td>
                 <td>320 KiB</td>
-                <td>9.77 GiB</td>
+                <td>10.00 GiB</td>
                 <td>32 seqs</td>
               </tr>
               <tr>
@@ -248,7 +248,7 @@
                 <td>80</td>
                 <td>64 : 64 (1&times;)</td>
                 <td>2,560 KiB</td>
-                <td>78.13 GiB</td>
+                <td>80.00 GiB</td>
                 <td>4 seqs</td>
               </tr>
             </tbody>

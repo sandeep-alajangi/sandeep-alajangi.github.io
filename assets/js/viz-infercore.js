@@ -650,7 +650,7 @@
           <g transform="translate(${cx - boxW / 2}, ${cy - BOX_H / 2})">
             <rect width="${boxW}" height="${BOX_H}" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isNew ? 1.8 : 1.2}" />
             <text x="${boxW / 2}" y="17" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${p.lbl}</text>
-            <text x="${boxW / 2}" y="33" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="${isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${statusTag}</text>
+            <text x="${boxW / 2}" y="33" text-anchor="middle" font-family="var(--font-mono)" font-size="9" fill="${isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${statusTag}</text>
           </g>
         `;
       });
@@ -901,7 +901,7 @@
 
         ctx.font = `600 9px ${t.fontMono}`;
         if (window.VizGeom.fitsInside(ctx, ev.label, bw, 10)) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = t.isDark ? '#0B0D0E' : '#ffffff';
           ctx.textAlign = 'center';
           ctx.fillText(ev.label, x1 + bw / 2, lane1Y + lane1H / 2 + 3.5);
         }

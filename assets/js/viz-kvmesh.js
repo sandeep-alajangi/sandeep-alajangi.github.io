@@ -141,12 +141,13 @@
       ctx.fillRect(xOf(tCompTotalMs), r1Y, wXfer1, r1H);
 
       ctx.font = `600 9px ${t.fontMono}`;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = t.isDark ? '#0B0D0E' : '#ffffff';
       ctx.textAlign = 'center';
       const cLbl = `COMPUTE (${L}L)`;
       if (window.VizGeom.fitsInside(ctx, cLbl, wComp1, 10)) {
         ctx.fillText(cLbl, xOf(0) + wComp1 / 2, r1Y + 21);
       }
+      ctx.fillStyle = '#ffffff';
       const xLbl = `BULK ${totalKvMiB.toFixed(0)} MiB`;
       if (window.VizGeom.fitsInside(ctx, xLbl, wXfer1, 10)) {
         ctx.fillText(xLbl, xOf(tCompTotalMs) + wXfer1 / 2, r1Y + 21);

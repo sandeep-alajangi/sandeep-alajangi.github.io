@@ -85,7 +85,7 @@
                 <div style="color:var(--sig-ok);font-size:9.5px;margin-top:3px;">base_ptr = 0x7f80_0000 &middot; atomic_ref = 1</div>
               </div>
               <div style="text-align:center;color:var(--sig-ok);font-size:10px;font-weight:600;padding:4px 0;">
-                &darr; export struct ArrowArray (72 B) + release() ptr [0 BYTES COPIED]
+                &darr; export struct ArrowArray (80 B) + ArrowSchema (72 B) + release() [0 BYTES COPIED]
               </div>
               <div style="padding:9px 11px;border:1px dashed var(--sig-compute);background:var(--sig-compute-soft);">
                 <div style="display:flex;justify-content:space-between;"><span>2. PyArrow / NumPy / Torch View</span><strong>0 MiB extra</strong></div>
@@ -224,7 +224,7 @@
           // Queue footprint badge positioned cleanly BELOW arrow with generous margin
           const badQ = nd.qGiB > 10;
           svgContent += `<rect x="${midX - 18}" y="${y + 42}" width="36" height="17" rx="0" fill="${badQ ? 'var(--sig-fault-soft)' : 'var(--bg-panel)'}" stroke="${badQ ? 'var(--sig-fault)' : 'var(--border-strong)'}" />`;
-          svgContent += `<text x="${midX}" y="${y + 54}" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" font-weight="600" fill="${badQ ? 'var(--sig-fault)' : 'var(--ink-muted)'}">${nd.qGiB.toFixed(1)}G</text>`;
+          svgContent += `<text x="${midX}" y="${y + 54}" text-anchor="middle" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="${badQ ? 'var(--sig-fault)' : 'var(--ink-muted)'}">${nd.qGiB.toFixed(1)}G</text>`;
         }
 
         const badge =
@@ -240,8 +240,8 @@
           <g>
             <rect x="${x}" y="${y}" width="${nodeW}" height="64" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="1.6" />
             <text x="${x + nodeW / 2}" y="${y + 20}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${nd.l1}</text>
-            <text x="${x + nodeW / 2}" y="${y + 36}" text-anchor="middle" font-family="var(--font-mono)" font-size="8.8" fill="var(--ink-secondary)">${nd.l2}</text>
-            <text x="${x + nodeW / 2}" y="${y + 53}" text-anchor="middle" font-family="var(--font-mono)" font-size="8" font-weight="600" fill="${stroke}">${badge}</text>
+            <text x="${x + nodeW / 2}" y="${y + 36}" text-anchor="middle" font-family="var(--font-mono)" font-size="9" fill="var(--ink-secondary)">${nd.l2}</text>
+            <text x="${x + nodeW / 2}" y="${y + 53}" text-anchor="middle" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="${stroke}">${badge}</text>
           </g>
         `;
       });
@@ -463,8 +463,8 @@
         return `
           <g ${clickAttr || ''} style="${clickAttr ? 'cursor:pointer;' : ''}">
             <rect x="${cx - w / 2}" y="${cy - 19}" width="${w}" height="38" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="${bad || isProofSibling ? 1.8 : 1.2}" />
-            <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="var(--ink)">${title}</text>
-            <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="${bad ? 'var(--sig-fault)' : isProofSibling ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${hash}</text>
+            <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${title}</text>
+            <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-family="var(--font-mono)" font-size="9" fill="${bad ? 'var(--sig-fault)' : isProofSibling ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${hash}</text>
           </g>
         `;
       }

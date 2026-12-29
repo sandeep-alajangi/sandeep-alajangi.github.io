@@ -80,15 +80,15 @@
           Standard Python multiprocessing dataloaders pay a hidden 4&times; memory and CPU tax on every multimodal batch: worker processes read shards into heap buffers, serialize them via <code>pickle.dumps()</code> into OS pipes, deserialize under the GIL in the trainer process, and copy once more into contiguous tensors.
         </p>
         <p>
-          <code>streamledger</code> eliminates every byte copy across the C++20&harr;Python boundary using the <strong>Apache Arrow C Data Interface</strong>—an ABI-stable pair of C structs (<code>ArrowArray</code> and <code>ArrowSchema</code>, 72 bytes total) carrying raw pointers to 64-byte-aligned C++ arena slabs alongside an atomic <code>release()</code> destructor callback.
+          <code>streamledger</code> eliminates every byte copy across the C++20&harr;Python boundary using the <strong>Apache Arrow C Data Interface</strong>—an ABI-stable pair of C structs (<code>ArrowSchema</code> at 72 bytes and <code>ArrowArray</code> at 80 bytes) carrying raw pointers to 64-byte-aligned C++ arena slabs alongside an atomic <code>release()</code> destructor callback.
         </p>
 
         <div class="code-wrap">
           <div class="code-header">
-            <span>Zero-Copy Arrow C Data Interface Export (include/streamledger/arrow_c_abi.h)</span>
+            <span>Zero-Copy Arrow C Data Interface (80 B ArrowArray) &mdash; <a href="https://github.com/sandeep-alajangi/streamledger/blob/main/include/streamledger/arrow_c_abi.h#L19-L48" target="_blank" rel="noopener" style="color:inherit;">include/streamledger/arrow_c_abi.h#L19-L48</a></span>
             <button class="copy-btn" type="button">Copy</button>
           </div>
-          <pre><code>// ABI-stable 72-byte handoff descriptor: Python/PyArrow/NumPy/Torch adopt raw buffers directly.
+          <pre><code>// ABI-stable 80-byte ArrowArray descriptor (10 x 8B fields); paired with 72-byte ArrowSchema.
 struct ArrowArray {
   int64_t length;
   int64_t null_count;
@@ -99,7 +99,7 @@ struct ArrowArray {
   struct ArrowArray** children;
   struct ArrowArray* dictionary;
   void (*release)(struct ArrowArray*); // Decrements C++20 atomic refcount -> recycles slab
-  void* private_data;          // Owning ArenaLease* control block
+  void* private_data;          // Opaque producer-specific ArenaLease* control block
 };</code></pre>
         </div>
 
@@ -147,7 +147,7 @@ struct ArrowArray {
           Even a high-throughput C++20 data loader stalls the opening steps of every job or checkpoint restart if worker threadpools spin up lazily on the first <code>next(iter)</code> call—after accelerator initialization and model weight loading have already completed.
         </p>
         <p>
-          Drawing on the clean-room architecture behind open-source TensorFlow 2.15's <code>warm_start</code> feature (which delivered <strong>6.5&times; faster time-to-first-batch</strong> and <strong>41% shorter LLM fine-tuning</strong>), <code>streamledger</code>'s <code>PrefetchEngine</code> launches bounded asynchronous shard prefetch immediately upon iterator creation—overlapping cold storage reads, CRC32C verification, and decoding directly behind model compilation and checkpoint restore while preserving exact deterministic batch ordering for reproducible training.
+          Drawing on the clean-room architecture behind open-source TensorFlow 2.15's <code>warm_start</code> feature (which delivered <strong>6.5&times; faster time-to-first-batch</strong> and <strong>41% shorter LLM fine-tuning</strong>), <code>streamledger</code>'s <code>PrefetchEngine</code> launches bounded asynchronous shard prefetch immediately upon iterator creation—overlapping cold storage reads, IEEE 802.3 CRC32 verification, and decoding directly behind model compilation and checkpoint restore while preserving exact deterministic batch ordering for reproducible training.
         </p>
 
         <h2>4. Verified SHA-256 DAG Operator Fusion</h2>
@@ -204,7 +204,7 @@ struct ArrowArray {
           <code>streamledger</code> achieves a <strong>1,000&times; telemetry collapse</strong> through two structural invariants:
         </p>
         <ol>
-          <li><strong>Iterator-Init Deduplication:</strong> Because immutable shards contain $R \approx 1{,}000$ records each, workers emit <em>one</em> compact lineage manifest event upon opening a shard iterator (binding <code>job_id</code>, <code>shard_uri</code>, <code>crc32c</code>, and <code>merkle_leaf_digest</code>) rather than emitting per-record RPCs.</li>
+          <li><strong>Iterator-Init Deduplication:</strong> Because immutable shards contain $R \approx 1{,}000$ records each, workers emit <em>one</em> compact lineage manifest event upon opening a shard iterator (binding <code>job_id</code>, <code>shard_uri</code>, <code>crc32</code>, and <code>merkle_leaf_digest</code>) rather than emitting per-record RPCs.</li>
           <li><strong>3-Phase Pre-Aggregated Combiner &amp; Merkle Ledger:</strong> Local worker-level pre-aggregation, shard-partitioned merge, and final Merkle root rollup cut end-to-end lineage materialization from ~24 hours to under 1 hour while producing a single 32-byte tamper-evident <strong>Merkle Root</strong> persisted alongside every model checkpoint.</li>
         </ol>
 

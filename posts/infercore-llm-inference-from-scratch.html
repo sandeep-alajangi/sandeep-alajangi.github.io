@@ -78,19 +78,34 @@
         </p>
         <div class="code-wrap">
           <div class="code-header">
-            <span>Safetensors Binary Wire Frame &amp; Non-Owning TensorView (include/infercore/safetensors.hpp)</span>
+            <span>Zero-Copy Safetensors mmap &amp; TensorView &mdash; <a href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/safetensors.hpp#L17-L62" target="_blank" rel="noopener" style="color:inherit;">safetensors.hpp#L17-L62</a> &middot; <a href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/tensor.hpp#L58-L87" target="_blank" rel="noopener" style="color:inherit;">tensor.hpp#L58-L87</a></span>
             <button class="copy-btn" type="button">Copy</button>
           </div>
-          <pre><code>// File layout: [uint64_t hdr_len (8B)] [UTF-8 JSON hdr_len B] [raw tensor bytes...]
-// mmap(PROT_READ, MAP_PRIVATE) + madvise(MADV_WILLNEED) maps pages directly into VM space.
+          <pre><code>// Binary layout: [0..8) uint64_t header_len | [8..8+len) UTF-8 JSON | [8+len..EOF) raw payload
+// mmap(PROT_READ, MAP_PRIVATE) + madvise(MADV_SEQUENTIAL) in src/core/safetensors.cpp:194
 
-struct alignas(64) TensorView {
-  const std::byte* data;       // [0..7]   Direct pointer into read-only mmap region
-  uint64_t nbytes;             // [8..15]  Verified byte length (end - begin)
-  DType dtype;                 // [16..19] BF16, FP16, FP8, INT8, INT4_G128
-  uint32_t ndim;               // [20..23] Active dimensions (&lt;= 4)
-  int64_t shape[4];            // [24..55] Static shape metadata (zero heap allocation)
-  uint64_t alignment_pad;      // [56..63] 64-byte cache-line alignment
+struct SafetensorsEntry {
+  std::string name;
+  DType dtype = DType::F32;
+  std::vector&lt;int64_t&gt; shape;
+  uint64_t data_offset_start = 0;  // Relative to start of tensor payload section
+  uint64_t data_offset_end = 0;
+};
+
+class TensorView {
+ public:
+  TensorView(const std::byte* data, DType dtype, std::vector&lt;int64_t&gt; shape, size_t nbytes);
+  [[nodiscard]] const std::byte* raw_data() const noexcept { return data_; }
+  [[nodiscard]] DType dtype() const noexcept { return dtype_; }
+  [[nodiscard]] size_t nbytes() const noexcept { return nbytes_; }
+  [[nodiscard]] std::span&lt;const uint16_t&gt; as_u16() const;
+  void decode_row_to_f32(int64_t row_idx, float* dst) const;
+ private:
+  const std::byte* data_ = nullptr; // Non-owning pointer into page-cache mmap region
+  DType dtype_ = DType::F32;
+  std::vector&lt;int64_t&gt; shape_;
+  size_t numel_ = 0;
+  size_t nbytes_ = 0;
 };</code></pre>
         </div>
         <p>
@@ -102,7 +117,7 @@ struct alignas(64) TensorView {
           Each decoder layer in <code>src/core/transformer.cpp</code> fuses four standard primitives: RMSNorm (dropping mean subtraction to halve reduction passes), Rotary Position Embeddings (RoPE, injecting relative offsets via inner-product invariance $\langle R_m q, R_n k \rangle = \langle q, R_{n-m} k \rangle$), Grouped-Query Attention (sharing each $(K, V)$ head across $H_q / H_{kv}$ query heads), and SwiGLU FFN with fused $W_{\text{gate}} / W_{\text{up}}$ projections.
         </p>
         <p>
-          Materializing the $S \times S$ attention score matrix $Q K^\top / \sqrt{d_h}$ in HBM costs $O(S^2)$ off-chip traffic—68 GiB per layer at $S = 32\text{K}$ and 32 heads in BF16. FlashAttention tiles $Q$ into blocks of $B_r$ rows and streams $(K_j, V_j)$ blocks of $B_c$ columns through on-chip SRAM (or Metal threadgroup memory), maintaining exact global normalization via the online softmax recurrence:
+          Materializing the $S \times S$ attention score matrix $Q K^\top / \sqrt{d_h}$ in HBM costs $O(S^2)$ off-chip traffic—64 GiB per layer at $S = 32{,}768$ and 32 heads in BF16 ($32 \times 32{,}768^2 \times 2\text{ B}$). FlashAttention tiles $Q$ into blocks of $B_r$ rows and streams $(K_j, V_j)$ blocks of $B_c$ columns through on-chip SRAM (or Metal threadgroup memory), maintaining exact global normalization via the online softmax recurrence:
         </p>
         <div class="math-block" data-eq="1">
           $$m^{\text{new}} = \max(m^{\text{old}}, \tilde{m}), \qquad \ell^{\text{new}} = e^{m^{\text{old}} - m^{\text{new}}}\ell^{\text{old}} + e^{\tilde{m} - m^{\text{new}}}\tilde{\ell}$$
@@ -112,7 +127,7 @@ struct alignas(64) TensorView {
         </div>
         <aside class="sidenote">
           <strong>Backend Dispatch</strong>
-          During single-batch Decode (1.0 FLOP/B in BF16), linear layers dispatch to quantized INT4 group-128 GEMV kernels that dequantize packed nibbles inside SIMD registers (Metal MSL, Accelerate AMX, or CUDA warp shuffles).
+          During single-batch Decode (1.0 FLOP/B in BF16), linear layers dispatch to quantized INT4 group-32 (<code>i4_g32</code>) GEMV kernels that dequantize packed nibbles inside SIMD registers (Metal MSL, Accelerate AMX, or CUDA warp shuffles).
         </aside>
         <p>
           Off-chip attention traffic falls from $O(S^2)$ to $O(S^2 d_h^2 / M_{\text{SRAM}})$, eliminating intermediate score writes and keeping prefill firmly compute-bound across long contexts.

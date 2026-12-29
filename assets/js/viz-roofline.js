@@ -708,7 +708,7 @@
         ? ` <strong style="color:var(--sig-ok);">Measured Browser JS Engine (1-thread Float64 STREAM + Float32 SGEMM, ${state.browserProbe.ms} ms):</strong> ${state.browserProbe.gflops.toFixed(2)} GFLOP/s, ${state.browserProbe.gbs.toFixed(2)} GB/s (ridge ${state.browserProbe.ridgeAI.toFixed(2)} FLOP/B; single-thread JS throughput, not native SIMD/GPU peak).`
         : '';
 
-      noteEl.innerHTML = `<strong>Hardware Model (${res.hw.name}, ${Math.round(res.eff * 100)}% sustained efficiency):</strong> ${res.hw.note} W4A16 weights occupy 0.5625 B/param (INT4 + g128 FP16 scales) and dequantize into FP16 activations, capping matmuls at the FP16 Tensor Core ceiling. Hollow red dots along the amber batch sweep (B = 1&rarr;256) mark batch sizes exceeding 85% of a single chip's GiB capacity.${probeNote}`;
+      noteEl.innerHTML = `<strong>Hardware Model (${res.hw.name}, ${Math.round(res.eff * 100)}% sustained efficiency):</strong> ${res.hw.note} W4A16 weights occupy 0.5625 B/param (INT4 + g32 FP16 scales) and dequantize into FP16 activations, capping matmuls at the FP16 Tensor Core ceiling. Hollow red dots along the amber batch sweep (B = 1&rarr;256) mark batch sizes exceeding 85% of a single chip's GiB capacity.${probeNote}`;
     }
 
     // Bind segmented switches

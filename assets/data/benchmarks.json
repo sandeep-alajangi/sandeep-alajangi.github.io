@@ -14,28 +14,28 @@
           "label": "Qwen2.5-1.5B Batched Metal",
           "measured": "139.0",
           "unit": "tok/s (INT4)",
-          "analytical_note": "7.20 ms TPOT single-cmdbuf Metal (9.85x vs per-op sync); INT8 93.9 tok/s (163 GB/s), FP16 55.4 tok/s (171 GB/s); PyTorch cos 1.0000"
+          "analytical_note": "7.20 ms TPOT single-cmdbuf Metal (9.85x vs sync); INT8 93.9 tok/s (10.65 ms), FP16 55.4 tok/s; 8.90 ms mmap; PyTorch cos F16 1.0000 / I8 0.9999 / I4 0.9686"
         },
         {
           "id": "qwen7b_batched_metal",
           "label": "Qwen2.5-7B Batched Metal",
           "measured": "49.0",
           "unit": "tok/s (INT4)",
-          "analytical_note": "7.6B 4-shard mmap 8.69 ms; INT4 20.4 ms TPOT (216.6 GB/s), INT8 30.8 tok/s (244.9 GB/s), FP16 18.5 tok/s @ 262.3 GB/s (85% LPDDR5X peak)"
+          "analytical_note": "7.6B 4-shard mmap 8.69 ms; INT4 20.4 ms TPOT (216.6 GB/s), INT8 30.8 tok/s (244.9 GB/s), FP16 18.5 tok/s @ 262.3 GB/s (96.1% of 273 GB/s roofline)"
         },
         {
           "id": "paged_kv_waste",
           "label": "Paged KV Waste / 8-Way CoW",
           "measured": "2.67%",
           "unit": "(-83.1% CoW)",
-          "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 13.7x tiled Metal FlashAttention (S=512)"
+          "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 13.9x tiled Metal FlashAttention (3.91 vs 54.54 ms, S=512)"
         },
         {
           "id": "radix_sarathi",
           "label": "Radix Prefill / Sarathi SLO",
           "measured": "6.15x",
           "unit": "(70.8% SLO)",
-          "analytical_note": "83.7% Radix hit rate (3.13 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
+          "analytical_note": "83.7% Radix hit rate (2.48 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
         }
       ]
     },
@@ -90,8 +90,8 @@
           "id": "combiner_100m_stress",
           "label": "100M Lineage 3-Ph Combiner",
           "measured": "545.3M",
-          "unit": "ev/s (27.1x)",
-          "analytical_note": "100M events reduced in 183.4 ms (16T) vs 5,144 ms naive sort; 1,000x dedup; 2,500-shard Merkle verified & tamper-tested in 4.3 ms"
+          "unit": "ev/s (28.0x)",
+          "analytical_note": "100M events reduced in 183.4 ms (16T) vs 5,144 ms naive sort (28.0x); 1,000x dedup; 2,500-shard Merkle verified & tamper-tested in 4.3 ms"
         },
         {
           "id": "dag_fusion_gbps",

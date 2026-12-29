@@ -516,7 +516,7 @@
               <div class="inferz-seg" style="width:62%;background:var(--sig-bw);" title="Qwen2.5-1.5B 7.2ms / 7B 20.4ms TPOT"></div>
               <div class="inferz-seg" style="width:24%;background:var(--sig-ok);" title="262.3 GB/s FP16 7B (85% peak)"></div>
             </div>
-            <div class="inferz-sub">1.5B 139.0 tok/s (9.85&times;) &middot; 7B 49.0 tok/s INT4 / 262.3 GB/s FP16 &middot; PyTorch cos 1.0000</div>
+            <div class="inferz-sub">1.5B INT4 139.0 tok/s (7.20 ms) / INT8 93.9 (10.65 ms) &middot; 7B FP16 262.3 GB/s (96.1% roof) &middot; 8.90 ms mmap &middot; 2.48 &mu;s Radix</div>
           </div>
           <div class="inferz-track">
             <div class="inferz-track-head"><span>KVMESH // 2-PROC QWEN-1.5B P&rarr;D</span><span style="color:var(--sig-ok);">4.32&times; / 90.7% OVERLAP</span></div>
@@ -524,7 +524,7 @@
               <div class="inferz-seg" style="width:91%;background:var(--sig-compute);" title="28L real prefill overlapped with POSIX SHM 41.95 GB/s"></div>
               <div class="inferz-seg" style="width:9%;background:var(--sig-orange);" title="0.15 ms exposed final layer"></div>
             </div>
-            <div class="inferz-sub">16/16 bit-exact tokens (0.0000 logit diff) &middot; 1.35&times; vs AMX &middot; Sidecar 2,500&times; dedup</div>
+            <div class="inferz-sub">16/16 bit-exact tokens (0.0000 logit diff) &middot; 1.35&times; vs AMX &middot; Sidecar 2,500&times; dedup (1.8 ns SPSC)</div>
           </div>
           <div class="inferz-track">
             <div class="inferz-track-head"><span>STREAMLEDGER // 8 GiB + 100M STRESS</span><span style="color:var(--sig-ok);">86.62 GiB/S</span></div>
@@ -533,7 +533,7 @@
               <div class="inferz-seg" style="width:82%;background:var(--sig-ok);" title="8 GiB Arrow mmap 86.62 GiB/s &amp; fused 39.94 GiB/s"></div>
               <div class="inferz-seg" style="width:2%;background:var(--sig-orange);" title="+79.1 MiB phys RAM"></div>
             </div>
-            <div class="inferz-sub">545.3M ev/s combiner (27.1&times;) &middot; 39.94 GiB/s fused (+79 MiB RAM) &middot; 402.6 steps/s MPS</div>
+            <div class="inferz-sub">545.3M ev/s combiner (183.4 ms, 28.0&times;) &middot; 39.94 GiB/s fused (+79 MiB RAM) &middot; 402.6 steps/s MPS</div>
           </div>
         </div>
       </div>
