@@ -196,6 +196,10 @@ struct ArrowArray {
         <p>
           Tracking exact dataset provenance across exabyte-scale training fleets (&gt;2.5 EB/day) fails violently if workers emit one lineage record per training example: at 150K&ndash;600K events/second, ingestion backpressure saturates collectors and downstream global-shuffle combiner jobs stretch toward ~24 hours.
         </p>
+        <aside class="sidenote">
+          <strong>Automated Stall Attribution</strong>
+          <code>streamledger</code>'s profiler timestamps storage read, decode, Arrow handoff, and device H2D copy independently—pinpointing whether a training stall originates in storage throughput, CPU decoding, or PCIe DMA rather than guessing.
+        </aside>
         <p>
           <code>streamledger</code> achieves a <strong>1,000&times; telemetry collapse</strong> through two structural invariants:
         </p>
@@ -248,11 +252,6 @@ struct ArrowArray {
           <div class="viz-metrics" id="ml-metrics"></div>
           <div class="viz-footnote" id="ml-footnote"></div>
         </div>
-
-        <aside class="sidenote">
-          <strong>Automated Stall Attribution</strong>
-          <code>streamledger</code>'s profiler timestamps storage read, decode, Arrow handoff, and device H2D copy independently—pinpointing whether a training stall originates in storage throughput, CPU decoding, or PCIe DMA rather than guessing.
-        </aside>
 
         <div class="bench-panel" data-benchmark-project="streamledger">
           <div class="bench-head">

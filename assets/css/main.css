@@ -69,7 +69,7 @@
 
   --ink: #ECEAE4;
   --ink-secondary: #B8BDC2;
-  --ink-muted: #7A828A;
+  --ink-muted: #8E969E;
   --ink-code: #E8E6DF;
 
   --border: #202529;
@@ -444,7 +444,10 @@ kbd {
 }
 
 .cad-canvas-wrap {
-  padding: 14px;
+  padding: 12px 14px;
+  flex: 1;
+  display: flex;
+  align-items: center;
   background-color: var(--bg-viz-stage);
   background-image:
     linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
@@ -559,6 +562,7 @@ kbd {
   font-size: 0.69rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .spec-tag {
@@ -571,6 +575,7 @@ kbd {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--ink-secondary);
   background: var(--bg-panel);
 }
@@ -646,9 +651,9 @@ kbd {
   letter-spacing: 0.04em;
 }
 
-/* Inline Benchmark Micro-Ledger inside Homepage System Cells */
+/* Inline Benchmark Micro-Ledger inside Homepage System Cells (locked to datum line) */
 .sys-bench-mini {
-  margin: 12px 0 4px;
+  margin: auto 0 4px;
   border: 1px solid var(--border);
   background: var(--bg);
 }

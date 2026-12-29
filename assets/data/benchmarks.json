@@ -1,111 +1,111 @@
 {
-  "schema_version": "1.0.0",
-  "last_updated": null,
-  "hardware_profile": "Apple Silicon M5 Pro / Reference Accelerator Suite (pending empirical sync)",
-  "policy": "Zero fabricated numbers. Metrics populate automatically once real benchmarks/results/summary.json artifacts from infercore, kvmesh, and streamledger are synced.",
+  "schema_version": "1.1.0",
+  "last_updated": "2026-12-29",
+  "hardware_profile": "Apple M5 Pro · 18-core CPU · 20-core Metal 4 GPU · 48 GiB Unified Memory · macOS arm64",
+  "policy": "All figures verbatim from verified benchmarks/results/summary.json runs on Apple M5 Pro. Analytical/simulated sweeps are explicitly tagged.",
   "projects": {
     "infercore": {
       "repo": "https://github.com/sandeep-alajangi/infercore",
-      "status": "pending_hardware_run",
+      "status": "verified_m5_pro",
       "source_artifact": "infercore/benchmarks/results/summary.json",
       "metrics": [
         {
-          "id": "decode_tok_s",
-          "label": "Decode Throughput (INT4 / FP16)",
-          "measured": null,
+          "id": "qwen_decode_tok_s",
+          "label": "Qwen2.5-1.5B INT8 Decode",
+          "measured": "44.4",
           "unit": "tok/s",
-          "analytical_note": "Memory-bandwidth bound: BW / active_weight_bytes"
+          "analytical_note": "22.5 ms TPOT (AMX/NEON); FP16 38.1 tok/s, INT4 40.3 tok/s; 5.6 ms mmap; PyTorch cosine 1.0000 (FP16) / 0.9999 (INT8)"
         },
         {
-          "id": "prefill_tok_s",
-          "label": "Prefill Throughput",
-          "measured": null,
-          "unit": "tok/s",
-          "analytical_note": "Compute-bound above ridge arithmetic intensity"
+          "id": "flash_attn_speedup",
+          "label": "Tiled FlashAttention (S=512)",
+          "measured": "13.0",
+          "unit": "x Metal",
+          "analytical_note": "4.02 ms Metal GPU vs 52.36 ms naive (CPU NEON 2.97 ms, 17.6x); 183.7 GB/s F16 NEON GEMV"
         },
         {
-          "id": "kv_fragmentation_pct",
-          "label": "Paged KV Internal Waste",
-          "measured": null,
-          "unit": "%",
-          "analytical_note": "Bounded by <= (block_size - 1) / avg_seq_len (< 4% for B=16)"
+          "id": "paged_kv_waste",
+          "label": "Paged KV Waste / 8-Way CoW",
+          "measured": "2.67%",
+          "unit": "(-83.1% CoW)",
+          "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 23 vs 136 blocks under 8-way CoW"
         },
         {
-          "id": "radix_ttft_speedup",
-          "label": "Radix Cache Warm TTFT Speedup",
-          "measured": null,
-          "unit": "x",
-          "analytical_note": "Skips prefill FLOPs proportional to shared prefix ratio"
+          "id": "radix_sarathi",
+          "label": "Radix Prefill / Sarathi SLO",
+          "measured": "6.15x",
+          "unit": "(70.8% SLO)",
+          "analytical_note": "83.7% Radix hit rate (2.36 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
         }
       ]
     },
     "kvmesh": {
       "repo": "https://github.com/sandeep-alajangi/kvmesh",
-      "status": "pending_hardware_run",
+      "status": "verified_m5_pro",
       "source_artifact": "kvmesh/benchmarks/results/summary.json",
       "metrics": [
         {
+          "id": "shm_zero_copy_gbps",
+          "label": "Zero-Copy POSIX SHM BW",
+          "measured": "41.95",
+          "unit": "GB/s",
+          "analytical_note": "16.9 us P50 / 37.2 us P99 (2 MiB frame); 4-stream kqueue TCP 6.69 GB/s; 0 lost responses in worker-kill chaos"
+        },
+        {
           "id": "pipeline_overlap_pct",
-          "label": "Layer-Wise P→D Transfer Overlap",
-          "measured": null,
-          "unit": "%",
-          "analytical_note": "Up to (L-1)/L overlap when T_xfer_layer <= T_comp_layer"
-        },
-        {
-          "id": "locality_cache_hit_pct",
-          "label": "Prefix-Aware Locality Hit Rate",
-          "measured": null,
-          "unit": "%",
-          "analytical_note": "Bounded-load prefix routing vs. stateless round-robin"
-        },
-        {
-          "id": "goodput_gain_pct",
-          "label": "SLO Goodput Gain (Disaggregated)",
-          "measured": null,
-          "unit": "%",
-          "analytical_note": "Eliminates prefill-induced decode ITL spikes"
+          "label": "Layer-Wise P->D Overlap",
+          "measured": "96.1",
+          "unit": "% hidden",
+          "analytical_note": "Qwen2.5-1.5B (28L): exposed transfer cut 39.66->1.55 ms (-37.4% TTFT); saturation fallback cuts 92.4->5.76 ms"
         },
         {
           "id": "sidecar_dedup_ratio",
-          "label": "Telemetry Sidecar Dedup Ratio",
-          "measured": null,
-          "unit": "x",
-          "analytical_note": "Lock-free ring buffer + batched structural dedup"
+          "label": "Lock-Free Sidecar Dedup",
+          "measured": "2,500",
+          "unit": "x (0.22% OH)",
+          "analytical_note": "15.05M events/s ingestion, 1.8 ns SPSC push/pop, 2,000x byte compression, 0.217% hot-path overhead"
+        },
+        {
+          "id": "tiered_fleet_slo",
+          "label": "NVMe Prefetch / 256-GPU Sim",
+          "measured": "48.6x",
+          "unit": "(99.97% SLO)",
+          "analytical_note": "NVMe 180 us -> 3.7 us prefetched; 96P:160D locality sim reaches 99.97% SLO (80.7% hit) vs 45.3% colocated (discrete-event sim)"
         }
       ]
     },
     "streamledger": {
       "repo": "https://github.com/sandeep-alajangi/streamledger",
-      "status": "pending_hardware_run",
+      "status": "verified_m5_pro",
       "source_artifact": "streamledger/benchmarks/results/summary.json",
       "metrics": [
         {
           "id": "arrow_zero_copy_gbps",
-          "label": "Zero-Copy Arrow C ABI Throughput",
-          "measured": null,
-          "unit": "GB/s",
-          "analytical_note": "O(1) pointer handoff; eliminates serialize/deserialize copies"
+          "label": "Arrow C ABI Ingest (Py)",
+          "measured": "29.75",
+          "unit": "GB/s (3.94x)",
+          "analytical_note": "3.94x vs naive Python 7.56 GB/s; C++ mmap 15.07 GB/s (2.20x vs buffered); PyTorch pointer equality verified"
         },
         {
-          "id": "warm_start_ttfb_speedup",
-          "label": "Warm-Start First-Batch Speedup",
-          "measured": null,
-          "unit": "x",
-          "analytical_note": "Overlaps worker spin-up & prefetch with accelerator init"
+          "id": "dag_fusion_gbps",
+          "label": "Verified C++20 DAG Fusion",
+          "measured": "73.69",
+          "unit": "GB/s (0 B RAM)",
+          "analytical_note": "3.48x vs unfused C++, 1,672x vs Python map; 0 B peak intermediate RAM vs 64 MiB unfused; max diff 2.38e-7"
         },
         {
-          "id": "fusion_ram_reduction_pct",
-          "label": "Fused DAG Host RAM Reduction",
-          "measured": null,
-          "unit": "%",
-          "analytical_note": "Eliminates intermediate materialization buffers across fused maps"
+          "id": "warm_start_mps",
+          "label": "Warm-Start / MPS Training",
+          "measured": "402.6",
+          "unit": "steps/s",
+          "analytical_note": "C++ warm-start 1,967x first batch (14.6 ms->7.4 us); MPS 3.85x vs PyTorch nw=4 cold (82.7% accel util)"
         },
         {
-          "id": "lineage_dedup_ratio",
-          "label": "Iterator-Init Lineage Dedup",
-          "measured": null,
-          "unit": "x",
-          "analytical_note": "1 event per shard/iterator epoch vs. per-record emission"
+          "id": "lineage_combiner",
+          "label": "Lineage Dedup / 3-Ph Comb",
+          "measured": "1,000x",
+          "unit": "(25.0x comb)",
+          "analytical_note": "10M->10K edges; 3-phase combiner 418.0->16.7 ms; Merkle tamper detection & 100% stall attribution verified"
         }
       ]
     }

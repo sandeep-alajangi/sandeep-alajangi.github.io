@@ -88,6 +88,9 @@
                 <marker id="cadArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
                   <path d="M0,0.5 L6.5,3.5 L0,6.5 Z" fill="var(--ink-muted)" />
                 </marker>
+                <marker id="cadArrowRev" markerWidth="7" markerHeight="7" refX="1" refY="3.5" orient="auto">
+                  <path d="M6.5,0.5 L0,3.5 L6.5,6.5 Z" fill="var(--ink-muted)" />
+                </marker>
               </defs>
 
               <!-- Layer 1: kvmesh -->
@@ -99,11 +102,11 @@
                 <text x="30" y="64" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Saturation fallback &middot; 256-GPU fleet simulator &middot; chaos harness</text>
               </g>
 
-              <!-- Bus 1: wide separation between left downward pipe and right upward ringbuf -->
-              <line x1="48" y1="74" x2="48" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="58" y="95" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Layer-wise SHM/TCP KV pipe</text>
-              <line x1="336" y1="108" x2="336" y2="74" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#cadArrow)" />
-              <text x="346" y="95" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">1:1000 dedup ringbuf</text>
+              <!-- Bus 1: bidirectional P<->D KV pipe on left, downward telemetry ringbuf on right -->
+              <line x1="48" y1="78" x2="48" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
+              <text x="58" y="96" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Layer-wise SHM/TCP KV pipe</text>
+              <line x1="336" y1="74" x2="336" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#cadArrow)" />
+              <text x="346" y="96" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">1:1000 dedup ringbuf</text>
 
               <!-- Layer 2: infercore -->
               <g class="cad-node" data-cad="infercore" tabindex="0">
@@ -114,9 +117,9 @@
                 <text x="30" y="166" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Sarathi chunked prefill &middot; Metal MSL / AMX / CUDA &middot; /inferz</text>
               </g>
 
-              <!-- Bus 2: Arrow C ABI ptr -->
-              <line x1="48" y1="210" x2="48" y2="176" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="58" y="197" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Arrow C ABI ptr (0-copy) + 32B Merkle root manifest</text>
+              <!-- Bus 2: Upward zero-copy datafeed L1 -> L2 -->
+              <line x1="48" y1="210" x2="48" y2="178" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
+              <text x="58" y="198" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Arrow C ABI ptr (0-copy) + 32B Merkle root manifest</text>
 
               <!-- Layer 3: streamledger -->
               <g class="cad-node" data-cad="streamledger" tabindex="0">
@@ -127,9 +130,9 @@
                 <text x="30" y="268" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">1,000&times; iterator-init dedup &middot; Merkle provenance &middot; stall attribution</text>
               </g>
 
-              <!-- Bus 3: Hardware counters -->
-              <line x1="48" y1="278" x2="48" y2="312" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="58" y="299" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">HBM / LPDDR5X bytes &middot; Tensor Core FLOPs &middot; PCIe / NVMe BW</text>
+              <!-- Bus 3: Bidirectional hardware counters & memory transactions L0 <-> L1/L2 -->
+              <line x1="48" y1="282" x2="48" y2="312" stroke="var(--ink-muted)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
+              <text x="58" y="300" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">HBM / LPDDR5X bytes &middot; Tensor Core FLOPs &middot; PCIe / NVMe BW</text>
 
               <!-- Layer 4: Hardware Roofline -->
               <g class="cad-node" data-cad="roofline" tabindex="0">
@@ -231,7 +234,7 @@
     <section class="band" id="systems">
       <div class="band-head">
         <h2 class="band-title"><span class="idx">02 //</span>Clean-Room C++20 Systems</h2>
-        <span class="band-note">Dynamic Benchmark Feed: <code>assets/data/benchmarks.json</code> (Zero Fabricated Numbers)</span>
+        <span class="band-note">Verified Apple M5 Pro Feed: <code>assets/data/benchmarks.json</code></span>
       </div>
 
       <div class="flush-grid-3">
@@ -359,10 +362,45 @@
         </div>
       </div>
 
-      <div class="colophon-strip">
-        <div><strong>PRIOR ROLES:</strong> Directi (SWE, ML Ad Tech, 2017&ndash;2018 &mdash; Redis online scoring APIs &amp; offline ML backtesting) &middot; Goldman Sachs (SWE Intern, 2016)</div>
-        <div><strong>EDUCATION:</strong> B.E. Computer Science, Birla Institute of Technology (BIT) Mesra</div>
-        <div><strong>ALGORITHMIC CREDENTIALS:</strong> ACM ICPC India Finals Rank 22 &middot; Goldman Sachs All-India Hackathon Rank 1 (2016) &amp; Rank 4 (2015) &middot; Meta Hacker Cup Rank 514</div>
+      <div class="record-row">
+        <div class="record-org">
+          <div class="org-name">Directi</div>
+          <div class="org-role">Software Engineer, Machine Learning (Ad Tech)</div>
+          <div class="org-date">May 2017 &ndash; May 2018 &middot; Bengaluru, India</div>
+        </div>
+        <div class="record-detail">
+          <ul>
+            <li>Shipped <strong>Redis-backed low-latency online scoring APIs</strong> for ad click-through-rate (CTR) prediction and real-time-bidding floor-price estimation in production ad serving.</li>
+            <li>Built offline <strong>ML evaluation and backtesting pipelines</strong> benchmarking trained candidate models against production heuristic baselines prior to traffic rollout.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="record-row">
+        <div class="record-org">
+          <div class="org-name">Goldman Sachs</div>
+          <div class="org-role">Software Engineering Intern, Control Platforms</div>
+          <div class="org-date">May 2016 &ndash; Jul 2016 &middot; Bengaluru, India</div>
+        </div>
+        <div class="record-detail">
+          <ul>
+            <li>Automated monthly fee-adjustment reconciliation and regulatory reporting workflows using <strong>SQL stored procedures</strong> and <strong>shell automation scripts</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="record-row">
+        <div class="record-org">
+          <div class="org-name">Education &amp; Honors</div>
+          <div class="org-role">B.E. Computer Science &middot; BIT Mesra</div>
+          <div class="org-date">2013 &ndash; 2017</div>
+        </div>
+        <div class="record-detail">
+          <ul>
+            <li><strong>ICPC &amp; Global Algorithms:</strong> ACM ICPC India Finals <strong>Rank 22</strong> (Kolkata Regional <strong>Rank 16</strong>) &middot; Morgan Stanley World Codeathon <strong>Rank 96</strong> &middot; HackerRank World Cup <strong>Rank 180</strong> &middot; Meta Hacker Cup <strong>Rank 514</strong>.</li>
+            <li><strong>National Engineering Hackathons:</strong> Goldman Sachs All-India Hackathon <strong>Rank 1</strong> (2016) &amp; <strong>Rank 4</strong> (2015) &middot; Snapdeal National Hackathon <strong>Rank 7</strong> (2015).</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -387,12 +425,12 @@
 
         <div class="cell">
           <div class="cell-meta">
-            <span class="spec-tag">PROBLEM SOLVING</span>
+            <span class="spec-tag">MENTORSHIP &amp; CRAFT</span>
             <span>ALGORITHMS</span>
           </div>
-          <h3>Competitive Programming Roots</h3>
+          <h3>Algorithmic Thinking &amp; Systems Mentorship</h3>
           <p style="margin-bottom:0;">
-            Longstanding habit of reducing messy systems questions to tight invariants and cache-friendly data structures—carried forward from ACM ICPC India Finals, Meta Hacker Cup, and national hackathons.
+            Years of competitive problem solving still shape how I review designs and mentor engineers: strip away accidental abstraction, prove the tightest invariant first, and choose cache-friendly data layouts over cleverness.
           </p>
         </div>
 

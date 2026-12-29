@@ -131,7 +131,7 @@
       // Row 1: Bulk P->D (y = 32..68)
       const r1Y = 32;
       const r1H = 36;
-      rowLabel(r1Y, 'BULK P->D', `${bulkTTFT.toFixed(1)} ms`);
+      rowLabel(r1Y, 'BULK P\u2192D', `${bulkTTFT.toFixed(1)} ms`);
       const wComp1 = Math.max(2, xOf(tCompTotalMs) - xOf(0));
       const wXfer1 = Math.max(2, xOf(bulkTTFT) - xOf(tCompTotalMs));
 
@@ -152,26 +152,30 @@
         ctx.fillText(xLbl, xOf(tCompTotalMs) + wXfer1 / 2, r1Y + 21);
       }
 
-      // Row 2: kvmesh Layer-Wise Pipeline (y = 104..160; 36px vertical clearance)
+      // Row 2: kvmesh Layer-Wise Pipeline — draw every individual layer compute & true DMA pulse (no bucket aliasing)
       const r2Y = 104;
       rowLabel(r2Y + 8, 'KVMESH PIPE', `${pipeTTFT.toFixed(1)} ms`);
-      const visBuckets = Math.min(L, 24);
-      const stepPerVis = L / visBuckets;
 
-      for (let b = 0; b < visBuckets; b++) {
-        const idx0 = Math.floor(b * stepPerVis);
-        const idx1 = Math.min(L - 1, Math.floor((b + 1) * stepPerVis) - 1);
-        const cS = compSpans[idx0].start;
-        const cE = compSpans[idx1].end;
-        const xS = xferSpans[idx0].start;
-        const xE = xferSpans[idx1].end;
+      // Subtle background well for the DMA lane so idle interconnect gaps are immediately visible
+      ctx.fillStyle = t.panel;
+      ctx.fillRect(pad.left, r2Y + 28, plotW, 24);
+      ctx.strokeStyle = t.border;
+      ctx.strokeRect(pad.left, r2Y + 28, plotW, 24);
 
+      for (let i = 0; i < L; i++) {
+        const cS = compSpans[i].start;
+        const cE = compSpans[i].end;
+        const xS = xferSpans[i].start;
+        const xE = xferSpans[i].end;
+
+        const cW = Math.max(1.5, xOf(cE) - xOf(cS) - 0.8);
         ctx.fillStyle = t.sigCompute;
-        ctx.fillRect(xOf(cS), r2Y, Math.max(1.5, xOf(cE) - xOf(cS) - 1), 24);
+        ctx.fillRect(xOf(cS), r2Y, cW, 24);
 
         const isExposed = xE > tCompTotalMs;
+        const xW = Math.max(2, xOf(xE) - xOf(xS) - (saturated ? 0.5 : 0.4));
         ctx.fillStyle = saturated && isExposed ? t.sigFault : t.sigOrange;
-        ctx.fillRect(xOf(xS), r2Y + 28, Math.max(1.5, xOf(xE) - xOf(xS) - 1), 24);
+        ctx.fillRect(xOf(xS), r2Y + 28, xW, 24);
       }
 
       // Decode-ready vertical hairline + collision-checked tag
@@ -252,8 +256,8 @@
       `;
 
       footEl.innerHTML = saturated
-        ? `<strong>Saturation Fallback Triggered:</strong> At ${bwGBs} GB/s, per-layer KV transfer (${tXferLayerMs.toFixed(2)} ms) exceeds per-layer compute (${tCompLayerMs.toFixed(2)} ms), growing an exposed DMA tail of ${exposedXferMs.toFixed(1)} ms. <code>kvmesh</code> detects monotonic frame-timestamp skew and switches to FP8 wire compression or local chunked decode fallback.`
-        : `<strong>Pipeline Equilibrium:</strong> Because $T_{\\text{xfer},\\ell} (${tXferLayerMs.toFixed(2)}\\text{ ms}) \\le T_{\\text{comp},\\ell} (${tCompLayerMs.toFixed(2)}\\text{ ms})$, layers $0 \\dots ${L - 2}$ transfer completely underneath Prefill compute, exposing only the final layer (${exposedXferMs.toFixed(2)} ms) before Decode begins.`;
+        ? `<strong>Saturation Fallback Triggered:</strong> At ${bwGBs} GB/s, per-layer KV transfer (<em>T</em><sub>xfer,&ell;</sub> = ${tXferLayerMs.toFixed(2)} ms) exceeds per-layer compute (<em>T</em><sub>comp,&ell;</sub> = ${tCompLayerMs.toFixed(2)} ms), growing an exposed DMA backlog of ${exposedXferMs.toFixed(1)} ms. <code>kvmesh</code> detects monotonic frame-timestamp skew and switches to FP8 wire compression or local chunked decode fallback.`
+        : `<strong>Pipeline Equilibrium:</strong> Because <em>T</em><sub>xfer,&ell;</sub> (${tXferLayerMs.toFixed(2)} ms) &le; <em>T</em><sub>comp,&ell;</sub> (${tCompLayerMs.toFixed(2)} ms), layers 0&hellip;${L - 2} transfer underneath Prefill compute, leaving visible idle DMA gaps on fast links and exposing only the final layer (${exposedXferMs.toFixed(2)} ms) before Decode begins.`;
     }
 
     root.querySelectorAll('[data-pd-prec]').forEach((btn) => {
@@ -304,7 +308,7 @@
       const qps = parseInt(loadSlider.value, 10);
       const N = parseInt(nodesSlider.value, 10);
 
-      skewVal.textContent = `ZIPF \u03b1 = ${alpha.toFixed(1)}`;
+      skewVal.innerHTML = `ZIPF <span style="text-transform:none;">&alpha;</span> = ${alpha.toFixed(1)}`;
       loadVal.textContent = `${qps} REQ/S`;
       nodesVal.textContent = `${N} NODES`;
 
@@ -725,7 +729,7 @@
         </div>
       `;
 
-      footEl.innerHTML = `<strong>Quadratic vs. Linear Scaling:</strong> Tiered KV fetch scales strictly linearly $O(L)$ while causal attention recomputation scales quadratically $O(L^2)$. Above $L^*$, even NVMe SSD prefetch beats Tensor Core recomputation, and FP8 KV halves $L^*$ directly.`;
+      footEl.innerHTML = `<strong>Quadratic vs. Linear Scaling:</strong> Tiered KV fetch scales strictly linearly <em>O</em>(<em>L</em>) while causal attention recomputation scales quadratically <em>O</em>(<em>L</em><sup>2</sup>). Above crossover <em>L</em><sup>*</sup>, even NVMe SSD prefetch beats Tensor Core recomputation, and FP8 KV halves <em>L</em><sup>*</sup> directly.`;
     }
 
     root.querySelectorAll('[data-tc-model]').forEach((btn) => {

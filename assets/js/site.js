@@ -167,7 +167,8 @@
     const body = document.querySelector('.monograph-stream') || document.querySelector('.essay-body');
     if (!tocList || !body) return;
 
-    const headings = Array.from(body.querySelectorAll('h2, h3'));
+    // Exclude .viz-title headings inside interactive instruments so left INDEX stays clean
+    const headings = Array.from(body.querySelectorAll('h2, h3:not(.viz-title)'));
     if (!headings.length) return;
 
     tocList.innerHTML = '';
@@ -190,32 +191,35 @@
       a.href = '#' + h.id;
       if (h.tagName === 'H2') {
         secNum++;
-        const raw = h.textContent.replace(/^\d+\.\s*/, '');
+        const raw = h.textContent.replace(/^\d+\.\s*/, '').trim();
         a.textContent = `§ ${String(secNum).padStart(2, '0')} ${raw}`;
       } else {
         li.className = 'toc-sub';
-        a.textContent = h.textContent;
+        a.textContent = h.textContent.trim();
       }
       li.appendChild(a);
       tocList.appendChild(li);
       linkMap.set(h.id, a);
     });
 
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              linkMap.forEach((el) => el.classList.remove('active'));
-              const activeLink = linkMap.get(entry.target.id);
-              if (activeLink) activeLink.classList.add('active');
-            }
-          });
-        },
-        { rootMargin: '-70px 0px -65% 0px', threshold: 0 }
-      );
-      headings.forEach((h) => observer.observe(h));
+    // Deterministic scrollspy: highlight the last heading with rect.top <= 130 (default headings[0])
+    function updateActive() {
+      let current = headings[0];
+      for (let i = 0; i < headings.length; i++) {
+        if (headings[i].getBoundingClientRect().top <= 130) {
+          current = headings[i];
+        } else {
+          break;
+        }
+      }
+      linkMap.forEach((el) => el.classList.remove('active'));
+      const activeLink = linkMap.get(current.id);
+      if (activeLink) activeLink.classList.add('active');
     }
+
+    window.addEventListener('scroll', updateActive, { passive: true });
+    window.addEventListener('resize', updateActive);
+    updateActive();
   }
 
   function initCopyCode() {
@@ -260,10 +264,16 @@
         return;
       }
 
-      const isMeasured = proj.status === 'verified' || proj.metrics.some((m) => m.measured !== null);
+      const isMeasured =
+        proj.status === 'verified' ||
+        proj.status === 'verified_m5_pro' ||
+        proj.metrics.some((m) => m.measured !== null);
       if (badge) {
-        badge.textContent = isMeasured ? 'VERIFIED HW RUN' : 'PENDING HW RUN';
-        if (!isCompact) {
+        badge.textContent = isMeasured ? 'VERIFIED // M5 PRO' : 'PENDING HW RUN';
+        if (isCompact) {
+          badge.style.color = isMeasured ? 'var(--sig-ok)' : 'var(--sig-bw)';
+          badge.style.fontWeight = '600';
+        } else {
           badge.className = isMeasured ? 'spec-tag sig-ok' : 'spec-tag sig-bw';
         }
       }

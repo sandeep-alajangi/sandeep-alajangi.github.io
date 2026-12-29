@@ -275,7 +275,7 @@
         <div class="metric-box">
           <div class="metric-k">Inter-Stage Ring Buffers</div>
           <div class="metric-v">${queuesCount}</div>
-          <div class="metric-sub">Down from 5 unfused ring queues</div>
+          <div class="metric-sub">${queuesCount >= 5 ? 'Unfused baseline (5 ring queues)' : `Down from 5 unfused ring queues (&minus;${5 - queuesCount})`}</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">Worker Thread Pools</div>
@@ -550,7 +550,7 @@
 
       footEl.innerHTML = tree.rootNode.bad
         ? `<strong>Tamper Detected:</strong> Flipping 1 bit in shard(s) <code>${Array.from(tampered).map((i) => 'S' + i).join(', ')}</code> propagated digest mismatches up to the Root (<code>${tree.rootNode.hash} &ne; ${tree.rootNode.cleanHash}</code>). Re-click the faulted shard or reset to restore integrity.`
-        : `<strong>Cryptographic Dataset Provenance:</strong> Each checkpoint persists one 32-byte Merkle root. Proving shard <code>S${inspectedShard}</code> belonged to an immutable dataset snapshot requires only the 3 highlighted blueprint-cobalt sibling hashes—$O(\\log N)$ storage and verification.`;
+        : `<strong>Cryptographic Dataset Provenance:</strong> Each checkpoint persists one 32-byte Merkle root. Proving shard <code>S${inspectedShard}</code> belonged to an immutable dataset snapshot requires only the 3 highlighted blueprint-cobalt sibling hashes—<em>O</em>(log <em>N</em>) storage and verification.`;
     }
 
     [workersSlider, rpsSlider, shardRecsSlider].forEach((el) => el.addEventListener('input', render));

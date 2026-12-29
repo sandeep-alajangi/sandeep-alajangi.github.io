@@ -186,8 +186,8 @@
           <div class="viz-controls">
             <div class="ctrl-group">
               <label class="ctrl-label" for="lr-skew">
-                <span>Prefix Skew (Zipf &alpha;)</span>
-                <span class="ctrl-val" id="lr-skew-val">ZIPF &alpha; = 1.2</span>
+                <span>Prefix Skew (Zipf <span style="text-transform:none;">&alpha;</span>)</span>
+                <span class="ctrl-val" id="lr-skew-val">ZIPF <span style="text-transform:none;">&alpha;</span> = 1.2</span>
               </label>
               <input class="ctrl-range" id="lr-skew" type="range" min="0.0" max="1.8" step="0.2" value="1.2" />
             </div>
@@ -212,7 +212,7 @@
           <div class="viz-footnote" id="lr-footnote"></div>
         </div>
 
-        <h2>4. 3-Tier KV Offload &amp; The Prefetch Crossover ($L^*$)</h2>
+        <h2>4. 3-Tier KV Offload &amp; Prefetch Crossover <span style="white-space:nowrap;">(<em>L</em><sup>*</sup>)</span></h2>
         <p>
           Retaining idle multi-turn conversations in GPU HBM reduces active batch concurrency, while evicting them forces repeated prefill compute. <code>kvmesh</code> manages a 3-tier hierarchy (<strong>HBM &rarr; Pinned Host DRAM &rarr; NVMe SSD</strong>), deciding analytically whether to fetch offloaded KV pages or recompute them from scratch:
         </p>
@@ -232,7 +232,7 @@
           <div class="viz-header">
             <div class="viz-title-group">
               <span class="viz-kicker">FIG 02.3 // TIERED KV PREFETCH VS RECOMPUTE</span>
-              <h3 class="viz-title">Host RAM &amp; NVMe Prefetch Crossover Length ($L^*$) Calculator</h3>
+              <h3 class="viz-title">Host RAM &amp; NVMe Prefetch Crossover Length <span style="white-space:nowrap;">(<em>L</em><sup>*</sup>)</span> Calculator</h3>
             </div>
             <span class="spec-tag sig-compute">LOG-LOG LATENCY PLOT</span>
           </div>

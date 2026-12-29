@@ -312,7 +312,7 @@
             <span style="display:inline-block;width:8px;height:8px;background:${r.color};"></span>
             <strong style="color:var(--ink);min-width:96px;">${r.name}</strong>
             <span style="color:var(--ink-muted);min-width:56px;">${r.tokens} tok</span>
-            <span style="color:var(--ink-secondary);">[${r.blocks.map((b, li) => `L${li}&rarr;P${b}${pagedBlocks[b].ref > 1 ? '*' : ''}`).join(', ')}]</span>
+            <span style="color:var(--ink-secondary);">[${r.blocks.map((b, li) => `L${li}&rarr;P${String(b).padStart(2, '0')}${pagedBlocks[b].ref > 1 ? '*' : ''}`).join(', ')}]</span>
             ${r.oomContig ? '<span class="spec-tag sig-fault" style="margin-left:auto;">CONTIG OOM</span>' : ''}
           </div>
         `
@@ -544,13 +544,17 @@
       const nodeMeta = new Map();
 
       function labelFor(n) {
-        const raw = n === rootNode ? 'ROOT // KV_POOL' : n.segs.join(' -> ');
-        return raw.length > 24 ? raw.slice(0, 23) + '...' : raw;
+        if (n === rootNode) return 'ROOT // KV_POOL';
+        const clean = n.segs.map((s) => s.replace(/\(\d+\)$/, ''));
+        if (clean.length > 2) {
+          return `${clean[0]} \u2192 \u2026 \u2192 ${clean[clean.length - 1]}`;
+        }
+        return clean.join(' \u2192 ');
       }
 
       function measureSubtree(n, depth) {
         const lbl = labelFor(n);
-        const boxW = Math.max(126, Math.ceil(lbl.length * 6.5) + 24);
+        const boxW = Math.min(224, Math.max(128, Math.ceil(lbl.length * 6.6) + 24));
         if (!n.children.length) {
           nodeMeta.set(n.id, { node: n, depth, lbl, boxW, subW: boxW });
           return boxW;
@@ -903,7 +907,7 @@
         }
       });
 
-      // Arrival vertical dashed cursor across both tracks
+      // Arrival vertical dashed cursor split across Track 01 and Track 02 (never crosses Track 02 header!)
       const arrX = xOf(sim.arrivalMs);
       ctx.save();
       ctx.strokeStyle = t.sigOrange;
@@ -911,6 +915,8 @@
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(arrX, lane1Y);
+      ctx.lineTo(arrX, lane1Y + lane1H);
+      ctx.moveTo(arrX, lane2Top);
       ctx.lineTo(arrX, lane2Bot);
       ctx.stroke();
       ctx.restore();
@@ -1001,22 +1007,39 @@
       ctx.textAlign = 'center';
       ctx.fillText(sloTag, sloBox.x + sloBox.w / 2, sloBox.y + 11);
 
-      // Single collision-free Peak ITL badge
+      // Single collision-free Peak ITL badge with opaque backing & guaranteed clearance from 50ms SLO line
       if (peakSeg) {
-        const px = (xOf(peakSeg.from) + xOf(peakSeg.to)) / 2;
+        const barX1 = xOf(peakSeg.from) + 1;
+        const barX2 = xOf(peakSeg.to) - 1;
+        const barW = Math.max(3, barX2 - barX1);
+        const px = (barX1 + barX2) / 2;
         const py = yOfMs(peakSeg.gap);
+        const barH = lane2Bot - py;
         const peakLbl = `MAX ITL: ${Math.round(peakSeg.gap)}ms`;
         ctx.font = `600 9px ${t.fontMono}`;
         const pw = Math.ceil(ctx.measureText(peakLbl).width) + 12;
+        const ph = 17;
         const isBad = peakSeg.gap > sim.sloTPOT;
+
+        // Reserve the 50ms SLO dashed band so peak badge never straddles it
+        const sloBand = { x: pad.left, y: sloY - 5, w: plotW, h: 10 };
+        const occWithSlo = [...occupiedL2, sloBand];
+
+        let prefY = py - ph - 6;
+        if (barH >= 28 && barW >= pw + 8) {
+          prefY = py + 6;
+        } else if (Math.abs(prefY + ph / 2 - sloY) < 15) {
+          prefY = isBad ? Math.min(py - ph - 6, sloY - ph - 8) : sloY + 8;
+        }
+
         const pBox = window.VizGeom.placeCallout(
-          { x: px - pw / 2, y: py - 21, w: pw, h: 17 },
-          occupiedL2,
+          { x: px - pw / 2, y: prefY, w: pw, h: ph },
+          occWithSlo,
           l2Bounds
         );
-        ctx.fillStyle = t.surface;
+        ctx.fillStyle = t.bg;
         ctx.strokeStyle = isBad ? t.sigFault : t.sigOk;
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.2;
         ctx.fillRect(pBox.x, pBox.y, pBox.w, pBox.h);
         ctx.strokeRect(pBox.x, pBox.y, pBox.w, pBox.h);
         ctx.fillStyle = isBad ? t.sigFault : t.sigOk;
@@ -1074,7 +1097,9 @@
 
       noteEl.innerHTML =
         mode === 'chunked'
-          ? `<strong>Sarathi Compute Piggybacking:</strong> Slicing the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the same HBM weight load, keeping Track 02 ITL bars cleanly below the 50 ms dashed SLO line.`
+          ? sloPass
+            ? `<strong>Sarathi Compute Piggybacking (SLO Compliant):</strong> Slicing the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the same HBM weight load, keeping Track 02 ITL bars cleanly below the 50 ms dashed SLO line (max ${Math.round(sim.maxITL)} ms).`
+            : `<strong>Chunk Budget Too Wide (SLO Breach):</strong> At C = ${chunkBudget} tokens/iteration, each hybrid prefill slice takes ${Math.round(sim.maxITL)} ms—breaching the 50 ms interactive TPOT SLO across ${sim.violations} steps. Reduce chunk budget C to restore smooth inter-token latency.`
           : mode === 'prefill_first'
             ? `<strong>Prefill-First Interference:</strong> Admitting all ${promptLen} prompt tokens atomically freezes all ${decodeBatch} active decode streams for <strong>${Math.round(sim.maxITL)} ms</strong>, driving the Track 02 ITL spike well past the 50 ms SLO.`
             : `<strong>Decode-First Starvation:</strong> Deferring prefill inflates incoming TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> while still spiking Track 02 ITL once the monolithic prefill executes.`;
