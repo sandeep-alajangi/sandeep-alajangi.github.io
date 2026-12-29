@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "last_updated": null,
+  "hardware_profile": "Apple Silicon M5 Pro / Reference Accelerator Suite (pending empirical sync)",
+  "policy": "Zero fabricated numbers. Metrics populate automatically once real benchmarks/results/summary.json artifacts from infercore, kvmesh, and streamledger are synced.",
+  "projects": {
+    "infercore": {
+      "repo": "https://github.com/sandeep-alajangi/infercore",
+      "status": "pending_hardware_run",
+      "source_artifact": "infercore/benchmarks/results/summary.json",
+      "metrics": [
+        {
+          "id": "decode_tok_s",
+          "label": "Decode Throughput (INT4 / FP16)",
+          "measured": null,
+          "unit": "tok/s",
+          "analytical_note": "Memory-bandwidth bound: BW / active_weight_bytes"
+        },
+        {
+          "id": "prefill_tok_s",
+          "label": "Prefill Throughput",
+          "measured": null,
+          "unit": "tok/s",
+          "analytical_note": "Compute-bound above ridge arithmetic intensity"
+        },
+        {
+          "id": "kv_fragmentation_pct",
+          "label": "Paged KV Internal Waste",
+          "measured": null,
+          "unit": "%",
+          "analytical_note": "Bounded by <= (block_size - 1) / avg_seq_len (< 4% for B=16)"
+        },
+        {
+          "id": "radix_ttft_speedup",
+          "label": "Radix Cache Warm TTFT Speedup",
+          "measured": null,
+          "unit": "x",
+          "analytical_note": "Skips prefill FLOPs proportional to shared prefix ratio"
+        }
+      ]
+    },
+    "kvmesh": {
+      "repo": "https://github.com/sandeep-alajangi/kvmesh",
+      "status": "pending_hardware_run",
+      "source_artifact": "kvmesh/benchmarks/results/summary.json",
+      "metrics": [
+        {
+          "id": "pipeline_overlap_pct",
+          "label": "Layer-Wise P→D Transfer Overlap",
+          "measured": null,
+          "unit": "%",
+          "analytical_note": "Up to (L-1)/L overlap when T_xfer_layer <= T_comp_layer"
+        },
+        {
+          "id": "locality_cache_hit_pct",
+          "label": "Prefix-Aware Locality Hit Rate",
+          "measured": null,
+          "unit": "%",
+          "analytical_note": "Bounded-load prefix routing vs. stateless round-robin"
+        },
+        {
+          "id": "goodput_gain_pct",
+          "label": "SLO Goodput Gain (Disaggregated)",
+          "measured": null,
+          "unit": "%",
+          "analytical_note": "Eliminates prefill-induced decode ITL spikes"
+        },
+        {
+          "id": "sidecar_dedup_ratio",
+          "label": "Telemetry Sidecar Dedup Ratio",
+          "measured": null,
+          "unit": "x",
+          "analytical_note": "Lock-free ring buffer + batched structural dedup"
+        }
+      ]
+    },
+    "streamledger": {
+      "repo": "https://github.com/sandeep-alajangi/streamledger",
+      "status": "pending_hardware_run",
+      "source_artifact": "streamledger/benchmarks/results/summary.json",
+      "metrics": [
+        {
+          "id": "arrow_zero_copy_gbps",
+          "label": "Zero-Copy Arrow C ABI Throughput",
+          "measured": null,
+          "unit": "GB/s",
+          "analytical_note": "O(1) pointer handoff; eliminates serialize/deserialize copies"
+        },
+        {
+          "id": "warm_start_ttfb_speedup",
+          "label": "Warm-Start First-Batch Speedup",
+          "measured": null,
+          "unit": "x",
+          "analytical_note": "Overlaps worker spin-up & prefetch with accelerator init"
+        },
+        {
+          "id": "fusion_ram_reduction_pct",
+          "label": "Fused DAG Host RAM Reduction",
+          "measured": null,
+          "unit": "%",
+          "analytical_note": "Eliminates intermediate materialization buffers across fused maps"
+        },
+        {
+          "id": "lineage_dedup_ratio",
+          "label": "Iterator-Init Lineage Dedup",
+          "measured": null,
+          "unit": "x",
+          "analytical_note": "1 event per shard/iterator epoch vs. per-record emission"
+        }
+      ]
+    }
+  }
+}

@@ -1,27 +1,506 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-asset-root="">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sandeep.AI | Terminal Interface</title>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sandeep Alajangi — Staff AI Infrastructure &amp; Interactive Systems Essays</title>
+  <meta name="description" content="First-principles AI infrastructure engineering blog and open-source systems portfolio by Sandeep Alajangi: C++20 LLM inference, disaggregated KV serving, zero-copy Arrow data engines, and interactive roofline simulations." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/main.css" />
 </head>
 <body>
-    <div class="crt-overlay"></div>
-    <div id="terminal">
-        <div id="output"></div>
-        <div class="input-line">
-            <span class="prompt">guest@sandeep.ai:~$</span>
-            <input type="text" id="command-input" autocomplete="off" autofocus>
-        </div>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">SA</span>
+        <span>Sandeep Alajangi</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#essays">Essays</a>
+        <a href="#systems">Systems</a>
+        <a href="#experience" class="hide-sm">Experience</a>
+        <a href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener" class="hide-sm">LinkedIn</a>
+        <button class="theme-btn" type="button" data-theme-toggle title="Toggle Theme (Shortcut: T)">&#9790; DARK</button>
+      </nav>
     </div>
-    <script src="script.js"></script>
-    <script>
-    // Keep focus on the input field when clicking anywhere on the page
-    document.addEventListener('click', () => {
-        document.getElementById('command-input').focus();
-    });
-    </script>
+  </header>
+
+  <main>
+    <!-- ==================== HERO + INTERACTIVE SYSTEM MAP ==================== -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="hero-badge">
+              <span class="hero-dot"></span>
+              <span>Tech Lead · AI Infrastructure · Distributed Systems · C++20</span>
+            </div>
+            <h1>First-Principles <span class="grad">AI Infrastructure</span>, Built from Silicon Up.</h1>
+            <p class="hero-lead">
+              I design high-throughput ML data engines, low-latency LLM serving runtimes, and fleet-wide accelerator efficiency platforms. Previously low-latency C++ trading systems; currently Tech Lead in AI Infrastructure in the San Francisco Bay Area.
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="posts/ai-systems-roofline-playbook.html">Explore Roofline Playbook &rarr;</a>
+              <a class="btn btn-secondary" href="#systems">View Open-Source Stack</a>
+              <a class="btn btn-secondary" href="mailto:alajangi.sandeep@gmail.com">Contact</a>
+            </div>
+            <div class="hero-stats">
+              <div class="stat-card">
+                <div class="stat-value">31% &rarr; 88%</div>
+                <div class="stat-label">GenAI TPU training utilization lift &amp; 75+ eng-years saved</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value">&gt;2.5 EB/day</div>
+                <div class="stat-label">Exabyte ML lineage platform; 1,000&times; event dedup</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value">6.5&times; Faster</div>
+                <div class="stat-label">First batch via TF 2.15 <code>warm_start</code>; 41% shorter LLM runs</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Full-Stack Systems Map -->
+          <div class="sysmap-wrap" id="interactive-sysmap">
+            <div class="sysmap-header">
+              <span class="sysmap-title">Interactive AI Systems Stack Map</span>
+              <span class="pill pill-blue">Click any layer</span>
+            </div>
+
+            <svg class="sysmap-svg" viewBox="0 0 460 355" role="img" aria-label="Interactive AI Infrastructure Architecture Map">
+              <defs>
+                <marker id="arrowHead" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                  <path d="M0,1 L7,4 L0,7 Z" fill="var(--ink-muted)" />
+                </marker>
+              </defs>
+
+              <!-- Layer 1: Disaggregated Serving Fabric (kvmesh) -->
+              <g class="sysmap-node active" data-node="kvmesh" tabindex="0">
+                <rect class="node-box" x="14" y="10" width="432" height="68" rx="10" fill="var(--bg-elevated)" stroke="var(--violet)" stroke-width="2" />
+                <rect x="24" y="20" width="6" height="48" rx="3" fill="var(--violet)" />
+                <text x="42" y="34" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--violet)">DISTRIBUTED SERVING FABRIC · kvmesh</text>
+                <text x="42" y="53" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">Layer-Wise P&rarr;D Pipeline · Locality Router · 3-Tier KV · 1000&times; Sidecar</text>
+                <text x="42" y="68" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Eliminates prefill/decode interference &amp; bounds tail TTFT/TPOT</text>
+              </g>
+
+              <line x1="230" y1="78" x2="230" y2="96" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+              <!-- Layer 2: Single-Node Engine (infercore) -->
+              <g class="sysmap-node" data-node="infercore" tabindex="0">
+                <rect class="node-box" x="14" y="100" width="432" height="68" rx="10" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="1.4" />
+                <rect x="24" y="110" width="6" height="48" rx="3" fill="var(--accent)" />
+                <text x="42" y="124" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--accent)">SINGLE-NODE LLM ENGINE · infercore (C++20)</text>
+                <text x="42" y="143" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">mmap Safetensors · FlashAttention · Paged KV · Radix · Chunked Prefill</text>
+                <text x="42" y="158" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Metal MSL / Accelerate AMX / CUDA kernels + /inferz profiler</text>
+              </g>
+
+              <line x1="230" y1="168" x2="230" y2="186" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+              <!-- Layer 3: Data & Lineage Plane (streamledger) -->
+              <g class="sysmap-node" data-node="streamledger" tabindex="0">
+                <rect class="node-box" x="14" y="190" width="432" height="68" rx="10" fill="var(--bg-elevated)" stroke="var(--emerald)" stroke-width="1.4" />
+                <rect x="24" y="200" width="6" height="48" rx="3" fill="var(--emerald)" />
+                <text x="42" y="214" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--emerald)">DATA &amp; LINEAGE PLANE · streamledger (C++20 + Arrow)</text>
+                <text x="42" y="233" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">Zero-Copy Arrow C ABI · Warm-Start · SHA-256 Fusion · Merkle Lineage</text>
+                <text x="42" y="248" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Eliminates accelerator input stalls &amp; proves dataset provenance</text>
+              </g>
+
+              <line x1="230" y1="258" x2="230" y2="276" stroke="var(--ink-muted)" stroke-width="1.5" marker-end="url(#arrowHead)" />
+
+              <!-- Layer 4: Hardware Roofline Foundation -->
+              <g class="sysmap-node" data-node="roofline" tabindex="0">
+                <rect class="node-box" x="14" y="280" width="432" height="64" rx="10" fill="var(--bg-elevated)" stroke="var(--amber)" stroke-width="1.4" />
+                <rect x="24" y="290" width="6" height="44" rx="3" fill="var(--amber)" />
+                <text x="42" y="304" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--amber)">HARDWARE PHYSICS · ROOFLINE &amp; MEMORY BOUNDARIES</text>
+                <text x="42" y="323" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">FLOPs · HBM / LPDDR5X BW · Arithmetic Intensity · KV Capacity · SLOs</text>
+                <text x="42" y="337" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">M5 Pro · NVIDIA H100 · B200 analytical performance models</text>
+              </g>
+            </svg>
+
+            <div class="sysmap-detail" id="sysmap-detail">
+              <div class="sysmap-detail-text">
+                <strong>kvmesh:</strong> Decouples compute-bound Prefill from bandwidth-bound Decode with layer-wise pipelined KV transfer, bounded-load prefix locality routing, and 3-tier VRAM&rarr;RAM&rarr;NVMe offload.
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a class="btn btn-primary btn-sm" id="sysmap-essay-link" href="posts/kvmesh-disaggregated-serving-fabric.html">Read Essay</a>
+                <a class="btn btn-secondary btn-sm" id="sysmap-repo-link" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">GitHub &nearr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE ESSAYS ==================== -->
+    <section class="section" id="essays">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Interactive Engineering Essays</div>
+            <h2 class="section-title">First-Principles Systems Deep Dives</h2>
+            <p class="section-sub">
+              Every essay pairs exact mathematical derivations with live, interactive browser simulators so you can poke the failure modes, memory walls, and scheduling tradeoffs directly.
+            </p>
+          </div>
+          <span class="pill pill-blue">10 Interactive Visualizers · Zero Build Dependencies</span>
+        </div>
+
+        <div class="grid-2">
+          <!-- Essay 0 -->
+          <article class="card card-interactive">
+            <div class="card-top">
+              <span class="pill pill-amber">ESSAY 00 · FOUNDATIONS</span>
+              <span class="pill pill-neutral">1 Interactive Lab</span>
+            </div>
+            <h3><a href="posts/ai-systems-roofline-playbook.html">The AI Systems Roofline Playbook: FLOPs, Bandwidth, KV Math &amp; Goodput</a></h3>
+            <p>
+              Why Prefill saturates Tensor Cores while Decode starves on memory bandwidth, how GQA and quantization shift arithmetic intensity across the ridge point, and why Goodput-per-GPU-$ governs production serving economics.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Roofline Explorer</span>
+              <span class="tag">M5 Pro / H100 / B200</span>
+              <span class="tag">KV-Cache Math</span>
+              <span class="tag">TTFT vs TPOT</span>
+            </div>
+            <div class="card-links">
+              <a href="posts/ai-systems-roofline-playbook.html">Launch Interactive Essay &rarr;</a>
+            </div>
+          </article>
+
+          <!-- Essay 1 -->
+          <article class="card card-interactive">
+            <div class="card-top">
+              <span class="pill pill-blue">ESSAY 01 · INFERCORE</span>
+              <span class="pill pill-neutral">3 Interactive Labs</span>
+            </div>
+            <h3><a href="posts/infercore-llm-inference-from-scratch.html">Building <code>infercore</code>: A C++20 LLM Inference Engine from First Principles</a></h3>
+            <p>
+              From zero-copy <code>mmap</code> Safetensors and online-softmax FlashAttention tiling to virtual-memory PagedAttention with Copy-on-Write, SGLang-style Radix prefix trees, and Sarathi chunked prefill SLO scheduling.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Paged KV Simulator</span>
+              <span class="tag">Radix Tree Stepper</span>
+              <span class="tag">Chunked Prefill Gantt</span>
+              <span class="tag">/inferz Profiler</span>
+            </div>
+            <div class="card-links">
+              <a href="posts/infercore-llm-inference-from-scratch.html">Launch Interactive Essay &rarr;</a>
+              <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">Source Repo &nearr;</a>
+            </div>
+          </article>
+
+          <!-- Essay 2 -->
+          <article class="card card-interactive">
+            <div class="card-top">
+              <span class="pill pill-violet">ESSAY 02 · KVMESH</span>
+              <span class="pill pill-neutral">3 Interactive Labs</span>
+            </div>
+            <h3><a href="posts/kvmesh-disaggregated-serving-fabric.html">Building <code>kvmesh</code>: Disaggregated Prefill–Decode Serving &amp; Tiered KV Fabric</a></h3>
+            <p>
+              How layer-wise pipelined KV transfer hides network latency behind compute (with saturation fallback), why bounded-load prefix locality beats round-robin under Zipf skew, and the exact $L^*$ prefetch-vs-recompute boundary.
+            </p>
+            <div class="tag-row">
+              <span class="tag">P&rarr;D Pipeline Sim</span>
+              <span class="tag">Locality Router Sim</span>
+              <span class="tag">L* Crossover Calc</span>
+              <span class="tag">1000&times; Sidecar</span>
+            </div>
+            <div class="card-links">
+              <a href="posts/kvmesh-disaggregated-serving-fabric.html">Launch Interactive Essay &rarr;</a>
+              <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">Source Repo &nearr;</a>
+            </div>
+          </article>
+
+          <!-- Essay 3 -->
+          <article class="card card-interactive">
+            <div class="card-top">
+              <span class="pill pill-emerald">ESSAY 03 · STREAMLEDGER</span>
+              <span class="pill pill-neutral">3 Interactive Labs</span>
+            </div>
+            <h3><a href="posts/streamledger-zero-copy-data-lineage.html">Building <code>streamledger</code>: Zero-Copy Arrow Data Engines, Fusion &amp; Merkle Lineage</a></h3>
+            <p>
+              Defeating accelerator input stalls with Apache Arrow C Data Interface zero-copy ownership handoffs, deterministic warm-start prefetch, SHA-256 verified DAG operator fusion, and 1,000&times; deduplicated Merkle shard provenance.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Arrow C ABI vs Pickle</span>
+              <span class="tag">DAG Fusion RAM Sim</span>
+              <span class="tag">Merkle Tamper Lab</span>
+              <span class="tag">3-Phase Combiner</span>
+            </div>
+            <div class="card-links">
+              <a href="posts/streamledger-zero-copy-data-lineage.html">Launch Interactive Essay &rarr;</a>
+              <a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener">Source Repo &nearr;</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== OPEN-SOURCE SYSTEMS PORTFOLIO ==================== -->
+    <section class="section" id="systems">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Open-Source Infrastructure</div>
+            <h2 class="section-title">Flagship Clean-Room Systems</h2>
+            <p class="section-sub">
+              Three end-to-end systems built from scratch in modern C++20 and Python, engineered around real hardware bottlenecks and reproducible benchmark harnesses.
+            </p>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener">All GitHub Repositories &nearr;</a>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-top">
+              <span class="pill pill-blue">C++20 · METAL / AMX / CUDA</span>
+            </div>
+            <h3><a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore</a></h3>
+            <p>
+              From-scratch LLM inference engine: <code>mmap</code> Safetensors, tiled FlashAttention, INT4/INT8 GEMV, Paged KV allocator with Copy-on-Write &amp; preemption, Radix prefix cache, Sarathi chunked prefill scheduler, and live <code>/inferz</code> Perfetto profiler.
+            </p>
+            <div class="tag-row">
+              <span class="tag">PagedAttention</span>
+              <span class="tag">Radix Tree</span>
+              <span class="tag">Chunked Prefill</span>
+              <span class="tag">Perfetto</span>
+            </div>
+            <div class="card-links">
+              <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">GitHub &nearr;</a>
+              <a href="posts/infercore-llm-inference-from-scratch.html">Architecture Essay &rarr;</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="pill pill-violet">DISTRIBUTED SERVING · POSIX SHM</span>
+            </div>
+            <h3><a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh</a></h3>
+            <p>
+              Disaggregated Prefill–Decode router &amp; KV fabric: layer-wise pipelined zero-copy SHM/TCP KV transfer with saturation fallback, prefix-aware locality routing, 3-tier VRAM&rarr;RAM&rarr;NVMe offload, lock-free 1,000&times; dedup sidecar, chaos harness &amp; 256-GPU fleet simulator.
+            </p>
+            <div class="tag-row">
+              <span class="tag">P/D Disaggregation</span>
+              <span class="tag">3-Tier KV</span>
+              <span class="tag">Chaos Testing</span>
+              <span class="tag">256-GPU Sim</span>
+            </div>
+            <div class="card-links">
+              <a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">GitHub &nearr;</a>
+              <a href="posts/kvmesh-disaggregated-serving-fabric.html">Architecture Essay &rarr;</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-top">
+              <span class="pill pill-emerald">C++20 · APACHE ARROW C ABI</span>
+            </div>
+            <h3><a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener">streamledger</a></h3>
+            <p>
+              Clean-room multimodal sharded data engine &amp; provenance ledger: zero-copy Arrow C Data Interface, deterministic warm-start async prefetch, SHA-256 verified DAG fusion compiler, 1,000&times; deduplicated Merkle lineage + 3-phase combiner, and GPU/MPS stall profiler.
+            </p>
+            <div class="tag-row">
+              <span class="tag">Arrow C ABI</span>
+              <span class="tag">Warm-Start</span>
+              <span class="tag">DAG Fusion</span>
+              <span class="tag">Merkle Lineage</span>
+            </div>
+            <div class="card-links">
+              <a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener">GitHub &nearr;</a>
+              <a href="posts/streamledger-zero-copy-data-lineage.html">Architecture Essay &rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Foundational ML / Systems Work -->
+        <div style="margin-top:26px;">
+          <div class="eyebrow" style="margin-bottom:14px;">Foundational Implementations &amp; ML Primitives</div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-top">
+                <span class="pill pill-neutral">PYTORCH · FIRST PRINCIPLES</span>
+              </div>
+              <h3><a href="https://github.com/sandeep-alajangi/attention-is-all-you-need-build-the-transformer-from-scratch" target="_blank" rel="noopener">Transformer from Scratch (Attention Is All You Need)</a></h3>
+              <p>
+                Clean, pedagogical implementation of the complete Encoder–Decoder Transformer architecture from scratch—scaled dot-product attention, multi-head projections, positional encodings, residual LayerNorm blocks, and training loop.
+              </p>
+              <div class="card-links">
+                <a href="https://github.com/sandeep-alajangi/attention-is-all-you-need-build-the-transformer-from-scratch" target="_blank" rel="noopener">View Repository &nearr;</a>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-top">
+                <span class="pill pill-neutral">ML KERNELS &amp; NUMERICS</span>
+              </div>
+              <h3><a href="https://github.com/sandeep-alajangi/TensorTonic-Solutions" target="_blank" rel="noopener">TensorTonic Solutions</a></h3>
+              <p>
+                Curated tensor manipulation, numerical stability, and deep learning algorithmic problem solutions covering vectorized reductions, broadcasting semantics, backpropagation primitives, and memory-efficient tensor ops.
+              </p>
+              <div class="card-links">
+                <a href="https://github.com/sandeep-alajangi/TensorTonic-Solutions" target="_blank" rel="noopener">View Repository &nearr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EXPERIENCE & HONORS ==================== -->
+    <section class="section" id="experience">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Production Track Record</div>
+            <h2 class="section-title">Experience &amp; Engineering Impact</h2>
+            <p class="section-sub">
+              Eight years shipping bare-metal C++ trading engines, open-source ML framework internals, and exabyte-scale accelerator infrastructure.
+            </p>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-head">
+              <div>
+                <span class="timeline-role">Tech Lead, AI Infrastructure &amp; Resource Efficiency</span> · <span class="timeline-org">Google</span>
+              </div>
+              <span class="timeline-date">Nov 2019 &ndash; Present · Bay Area, CA</span>
+            </div>
+            <ul class="timeline-bullets">
+              <li><strong>TPU-Fleet Performance Diagnostics &amp; GenAI Efficiency:</strong> Led automated accelerator performance diagnostics lifting GenAI training utilization from <strong>31% &rarr; 88%</strong> and saving <strong>75+ engineering-years</strong>.</li>
+              <li><strong>Exabyte-Scale ML Data Lineage:</strong> Architected cross-org ML data-lineage infrastructure spanning <strong>&gt;2.5 EB/day</strong>; reduced <strong>150K&ndash;600K QPS</strong> raw telemetry via <strong>1,000&times; deduplication</strong> and accelerated end-to-end lineage combiner latency from <strong>~24h &rarr; &lt;1h</strong>.</li>
+              <li><strong>Open-Source TensorFlow <code>tf.data</code> Maintainer:</strong> Shipped TensorFlow 2.15 <code>warm_start</code> asynchronous prefetch (<strong>6.5&times; faster first batch</strong>, <strong>41% shorter LLM fine-tuning</strong>) and Grappler <code>parallel_map_fusion</code> optimization (saving <strong>50 GB host RAM</strong> per job and <strong>51 eng-years</strong>).</li>
+              <li><strong>Inference Capacity &amp; Multimodal Evaluation:</strong> Drove <strong>900+ TPU</strong> inference capacity &amp; fault-tolerant multimodal evaluation pipelines, built a <strong>10&times; faster Python-to-C++ serving runtime prototype</strong>, and delivered a 23-service Google TV ingestion/QC platform.</li>
+            </ul>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-head">
+              <div>
+                <span class="timeline-role">Senior Software Engineer, Low-Latency Trading Systems</span> · <span class="timeline-org">AlphaGrep Securities</span>
+              </div>
+              <span class="timeline-date">2018 &ndash; 2019</span>
+            </div>
+            <ul class="timeline-bullets">
+              <li>Engineered ultra-low-latency <strong>C++ crypto feed handlers</strong>, real-time <strong>limit-order-book reconstruction</strong>, and custom zero-copy <strong>RFC 6455 WebSocket</strong> protocol implementations.</li>
+              <li>Co-developed core <strong>C++ FIX engine</strong> &amp; multi-venue order routing infrastructure, plus low-overhead <strong>Python&harr;C++ strategy connectors</strong> for quantitative researchers.</li>
+            </ul>
+          </div>
+
+          <div class="timeline-item">
+            <div class="timeline-head">
+              <div>
+                <span class="timeline-role">Software Engineer, Machine Learning (Ad Tech)</span> · <span class="timeline-org">Directi</span> &amp; <span class="timeline-role">SWE Intern</span> · <span class="timeline-org">Goldman Sachs</span>
+              </div>
+              <span class="timeline-date">2016 &ndash; 2018</span>
+            </div>
+            <ul class="timeline-bullets">
+              <li>Built <strong>Redis-backed low-latency online ML scoring APIs</strong> and offline evaluation/backtesting harnesses for real-time ad-tech bidding systems at Directi; SWE internship at Goldman Sachs (2016).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:22px;">
+          <div class="card">
+            <div class="eyebrow">Education</div>
+            <h3 style="margin-top:0;">B.E. in Computer Science</h3>
+            <p style="margin-bottom:0;">Birla Institute of Technology (BIT) Mesra — Foundations in algorithms, operating systems, compilers, and distributed systems.</p>
+          </div>
+          <div class="card">
+            <div class="eyebrow">Competitive Programming &amp; Hackathons</div>
+            <p style="margin-bottom:0; font-size:0.9rem;">
+              <strong>Goldman Sachs All-India Hackathon:</strong> Rank 1 (2016) &amp; Rank 4 (2015) &middot;
+              <strong>ACM ICPC India Finals:</strong> Rank 22 (Kolkata Onsite Rank 16) &middot;
+              <strong>Meta Hacker Cup:</strong> World Rank 514 &middot;
+              <strong>Morgan Stanley Codeathon:</strong> World Rank 96.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>&copy; Sandeep Alajangi · Built with zero-dependency HTML5, Canvas/SVG &amp; KaTeX · Press <kbd>T</kbd> for theme</div>
+      <div class="footer-links">
+        <a href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="mailto:alajangi.sandeep@gmail.com">alajangi.sandeep@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/site.js"></script>
+  <script>
+    (function () {
+      const NODES = {
+        kvmesh: {
+          title: 'kvmesh',
+          text: 'Decouples compute-bound Prefill from bandwidth-bound Decode with layer-wise pipelined KV transfer, bounded-load prefix locality routing, 3-tier VRAM\u2192RAM\u2192NVMe offload, and lock-free 1,000\u00d7 deduplicated sidecars.',
+          essay: 'posts/kvmesh-disaggregated-serving-fabric.html',
+          repo: 'https://github.com/sandeep-alajangi/kvmesh',
+          color: 'var(--violet)',
+        },
+        infercore: {
+          title: 'infercore',
+          text: 'From-scratch C++20 LLM engine: mmap Safetensors, Metal MSL / Accelerate AMX / CUDA kernels, online-softmax FlashAttention, Paged KV with CoW, Radix prefix cache, Sarathi chunked prefill, and /inferz profiler.',
+          essay: 'posts/infercore-llm-inference-from-scratch.html',
+          repo: 'https://github.com/sandeep-alajangi/infercore',
+          color: 'var(--accent)',
+        },
+        streamledger: {
+          title: 'streamledger',
+          text: 'Zero-copy C++20 + Apache Arrow C Data Interface multimodal data engine, deterministic warm-start prefetch, SHA-256 verified DAG operator fusion, 1,000\u00d7 deduplicated Merkle lineage, and stall attribution.',
+          essay: 'posts/streamledger-zero-copy-data-lineage.html',
+          repo: 'https://github.com/sandeep-alajangi/streamledger',
+          color: 'var(--emerald)',
+        },
+        roofline: {
+          title: 'Roofline Playbook',
+          text: 'First-principles hardware physics linking FLOPs, HBM/LPDDR5X memory bandwidth, arithmetic intensity, GQA KV-cache capacity, and SLO-compliant Goodput across Apple M5 Pro, NVIDIA H100, and B200.',
+          essay: 'posts/ai-systems-roofline-playbook.html',
+          repo: 'https://github.com/sandeep-alajangi',
+          color: 'var(--amber)',
+        },
+      };
+
+      const nodes = document.querySelectorAll('.sysmap-node');
+      const detailText = document.querySelector('#sysmap-detail .sysmap-detail-text');
+      const essayLink = document.getElementById('sysmap-essay-link');
+      const repoLink = document.getElementById('sysmap-repo-link');
+
+      function selectNode(key) {
+        const info = NODES[key];
+        if (!info) return;
+        nodes.forEach((n) => {
+          const isMatch = n.getAttribute('data-node') === key;
+          n.classList.toggle('active', isMatch);
+          const rect = n.querySelector('rect.node-box');
+          if (rect) rect.setAttribute('stroke-width', isMatch ? '2.4' : '1.4');
+        });
+        detailText.innerHTML = `<strong>${info.title}:</strong> ${info.text}`;
+        essayLink.href = info.essay;
+        repoLink.href = info.repo;
+        repoLink.textContent = key === 'roofline' ? 'GitHub Profile \u2197' : 'GitHub \u2197';
+      }
+
+      nodes.forEach((n) => {
+        const key = n.getAttribute('data-node');
+        n.addEventListener('click', () => selectNode(key));
+        n.addEventListener('mouseenter', () => selectNode(key));
+        n.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectNode(key);
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
