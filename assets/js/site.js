@@ -349,8 +349,9 @@
           if (raw && typeof raw === 'string') {
             let cleaned = raw
               .replace(/^ANGLE\s*\(([^,]+),\s*/i, '')
-              .replace(/,\s*OpenGL.*$/i, '')
-              .replace(/,\s*Direct3D.*$/i, '')
+              .replace(/^ANGLE\s+Metal\s+Renderer:\s*/i, '')
+              .replace(/^ANGLE\s+Vulkan\s+Renderer:\s*/i, '')
+              .replace(/,\s*(OpenGL|Direct3D|Unspecified).*$/i, '')
               .replace(/\s*\(0x[0-9a-f]+\)/gi, '')
               .replace(/\)$/g, '')
               .trim();
