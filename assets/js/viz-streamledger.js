@@ -275,7 +275,7 @@
         <div class="metric-box">
           <div class="metric-k">Inter-Stage Ring Buffers</div>
           <div class="metric-v">${queuesCount}</div>
-          <div class="metric-sub">${queuesCount >= 5 ? 'Unfused baseline (5 ring queues)' : `Down from 5 unfused ring queues (&minus;${5 - queuesCount})`}</div>
+          <div class="metric-sub">${queuesCount >= 6 ? 'Unfused baseline (6 ring queues)' : `Down from 6 unfused ring queues (&minus;${6 - queuesCount})`}</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">Worker Thread Pools</div>
