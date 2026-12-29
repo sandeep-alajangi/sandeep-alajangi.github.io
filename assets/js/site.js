@@ -323,9 +323,154 @@
     }
   }
 
+  function initLiveTelemetry() {
+    const strip = document.getElementById('live-telemetry-strip');
+    if (!strip) return;
+
+    const gpuEl = document.getElementById('tel-gpu');
+    const navEl = document.getElementById('tel-nav');
+    const frameEl = document.getElementById('tel-frame');
+    const sparkEl = document.getElementById('tel-spark');
+    const toggleBtn = document.getElementById('tel-drawer-toggle');
+    const drawer = document.getElementById('tel-waterfall-drawer');
+    const envEl = document.getElementById('tel-wf-env');
+    const barEl = document.getElementById('tel-wf-bar');
+    const gridEl = document.getElementById('tel-wf-grid');
+
+    // 1. Probe visitor silicon (WebGL renderer + logical threads)
+    function detectSilicon() {
+      let gpu = 'WEBGPU/CANVAS';
+      try {
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (gl) {
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+          if (raw && typeof raw === 'string') {
+            let cleaned = raw
+              .replace(/^ANGLE\s*\(([^,]+),\s*/i, '')
+              .replace(/,\s*OpenGL.*$/i, '')
+              .replace(/,\s*Direct3D.*$/i, '')
+              .replace(/\s*\(0x[0-9a-f]+\)/gi, '')
+              .replace(/\)$/g, '')
+              .trim();
+            if (cleaned.length > 26) cleaned = cleaned.slice(0, 25).trim();
+            if (cleaned) gpu = cleaned;
+          }
+        }
+      } catch (_) {}
+      const threads = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency}T` : '';
+      return threads ? `${gpu} · ${threads}` : gpu;
+    }
+
+    const siliconLabel = detectSilicon();
+    if (gpuEl) gpuEl.textContent = `${siliconLabel} ▾`;
+
+    // 2. Measure real PerformanceNavigationTiming waterfall
+    function renderNavTiming() {
+      const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      const paintEntries = performance.getEntriesByType ? performance.getEntriesByType('paint') : [];
+      const fcpEntry = paintEntries.find((e) => e.name === 'first-contentful-paint');
+
+      const dns = nav ? Math.max(0, nav.domainLookupEnd - nav.domainLookupStart) : 0;
+      const conn = nav ? Math.max(0, nav.connectEnd - nav.connectStart) : 0;
+      const ttfb = nav ? Math.max(0, nav.responseStart - nav.requestStart) : 0;
+      const dom = nav && nav.domInteractive > 0 ? nav.domInteractive : performance.now();
+      const load = nav && nav.loadEventEnd > 0 ? nav.loadEventEnd : dom;
+      const fcp = fcpEntry ? fcpEntry.startTime : dom;
+      const xferKB = nav && nav.transferSize ? (nav.transferSize / 1024).toFixed(1) : 'cache';
+
+      if (navEl) {
+        navEl.textContent = `TTFB ${ttfb.toFixed(1)}ms · DOM ${Math.round(dom)}ms`;
+      }
+      if (envEl) {
+        const dpr = (window.devicePixelRatio || 1).toFixed(1);
+        envEl.textContent = `${siliconLabel} · ${window.innerWidth}×${window.innerHeight} @${dpr}x · XFER ${xferKB}${xferKB === 'cache' ? '' : ' KB'}`;
+      }
+      if (barEl && gridEl) {
+        const total = Math.max(1, dns + conn + ttfb + Math.max(1, dom - ttfb) + Math.max(0, load - dom));
+        const segs = [
+          { k: 'DNS + TCP/TLS', v: `${(dns + conn).toFixed(1)} ms`, pct: ((dns + conn) / total) * 100, c: 'var(--sig-compute)' },
+          { k: 'TTFB (NET)', v: `${ttfb.toFixed(1)} ms`, pct: (ttfb / total) * 100, c: 'var(--sig-orange)' },
+          { k: 'DOM PARSE', v: `${Math.max(0, dom - ttfb).toFixed(1)} ms`, pct: (Math.max(0, dom - ttfb) / total) * 100, c: 'var(--sig-bw)' },
+          { k: 'FCP PAINT', v: `${Math.round(fcp)} ms`, pct: (Math.max(0, load - dom) / total) * 100, c: 'var(--sig-ok)' },
+        ];
+        barEl.innerHTML = segs
+          .map((s) => `<span class="tel-wf-seg" style="width:${Math.max(2, s.pct).toFixed(1)}%;background:${s.c}" title="${s.k}: ${s.v}"></span>`)
+          .join('');
+        const cells = [
+          { k: 'DNS+CONN', v: `${(dns + conn).toFixed(1)} ms` },
+          { k: 'TTFB', v: `${ttfb.toFixed(1)} ms` },
+          { k: 'DOM READY', v: `${Math.round(dom)} ms` },
+          { k: 'FCP', v: `${Math.round(fcp)} ms` },
+          { k: 'DOC XFER', v: xferKB === 'cache' ? 'LOCAL/CACHE' : `${xferKB} KB` },
+          { k: 'STATUS', v: dom < 300 ? 'SLO PASS' : 'WARM' },
+        ];
+        gridEl.innerHTML = cells
+          .map((c) => `<div class="tel-wf-cell"><span class="k">${c.k}</span><span class="v">${c.v}</span></div>`)
+          .join('');
+      }
+    }
+
+    renderNavTiming();
+    window.addEventListener('load', () => setTimeout(renderNavTiming, 60));
+
+    // 3. Toggle expandable live waterfall drawer
+    if (toggleBtn && drawer) {
+      toggleBtn.addEventListener('click', () => {
+        const open = drawer.hidden;
+        drawer.hidden = !open;
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        if (gpuEl) gpuEl.textContent = `${siliconLabel} ${open ? '▴' : '▾'}`;
+        if (open) renderNavTiming();
+      });
+    }
+
+    // 4. Calm rolling 48-sample rAF frame-pacing sparkline (auto-pauses when hidden)
+    const deltas = [];
+    let lastTs = performance.now();
+    let frameCount = 0;
+
+    function drawSparkline() {
+      if (!sparkEl || deltas.length < 4) return;
+      const w = 52;
+      const h = 12;
+      const maxMs = Math.max(25, ...deltas);
+      const pts = deltas
+        .map((d, i) => {
+          const x = ((i / Math.max(1, deltas.length - 1)) * w).toFixed(1);
+          const y = (h - 1 - Math.min(1, d / maxMs) * (h - 2)).toFixed(1);
+          return `${x},${y}`;
+        })
+        .join(' ');
+      sparkEl.innerHTML = `<polyline fill="none" stroke="var(--sig-orange)" stroke-width="1.25" points="${pts}" />`;
+    }
+
+    function tick(now) {
+      if (!document.hidden) {
+        const dt = now - lastTs;
+        if (dt > 1 && dt < 200) {
+          deltas.push(dt);
+          if (deltas.length > 48) deltas.shift();
+          frameCount++;
+          if (frameCount % 15 === 0 && deltas.length >= 8) {
+            const sorted = [...deltas].sort((a, b) => a - b);
+            const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
+            if (frameEl) frameEl.textContent = `FRAME P99 ${p99.toFixed(1)}ms`;
+            drawSparkline();
+          }
+        }
+      }
+      lastTs = now;
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getPreferredTheme());
     initThemeToggle();
+    initLiveTelemetry();
     initReadingProgress();
     initTOC();
     initCopyCode();

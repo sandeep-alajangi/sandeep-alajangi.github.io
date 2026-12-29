@@ -12,16 +12,16 @@
         {
           "id": "qwen_decode_tok_s",
           "label": "Qwen2.5-1.5B INT8 Decode",
-          "measured": "44.4",
+          "measured": "43.7",
           "unit": "tok/s",
-          "analytical_note": "22.5 ms TPOT (AMX/NEON); FP16 38.1 tok/s, INT4 40.3 tok/s; 5.6 ms mmap; PyTorch cosine 1.0000 (FP16) / 0.9999 (INT8)"
+          "analytical_note": "22.9 ms TPOT (AMX/NEON); FP16 38.0 tok/s, INT4 40.0 tok/s; 203.0 tok/s AMX prefill; 5.47 ms mmap; PyTorch cos 1.0000"
         },
         {
           "id": "flash_attn_speedup",
           "label": "Tiled FlashAttention (S=512)",
-          "measured": "13.0",
+          "measured": "13.7",
           "unit": "x Metal",
-          "analytical_note": "4.02 ms Metal GPU vs 52.36 ms naive (CPU NEON 2.97 ms, 17.6x); 183.7 GB/s F16 NEON GEMV"
+          "analytical_note": "3.79 ms Metal GPU vs 51.74 ms naive (CPU NEON 2.97 ms, 17.4x); 213.7 GB/s F16 NEON GEMV"
         },
         {
           "id": "paged_kv_waste",
@@ -35,7 +35,7 @@
           "label": "Radix Prefill / Sarathi SLO",
           "measured": "6.15x",
           "unit": "(70.8% SLO)",
-          "analytical_note": "83.7% Radix hit rate (2.36 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
+          "analytical_note": "83.7% Radix hit rate (3.13 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
         }
       ]
     },

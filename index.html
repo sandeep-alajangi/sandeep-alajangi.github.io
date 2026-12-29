@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sandeep Alajangi — Staff AI Infrastructure &amp; Systems Monographs</title>
-  <meta name="description" content="Technical monographs, interactive hardware instruments, and clean-room C++20 AI infrastructure systems by Sandeep Alajangi: infercore, kvmesh, and streamledger." />
+  <title>Sandeep Alajangi — Personal Website &amp; Staff AI Infrastructure Portfolio</title>
+  <meta name="description" content="Personal website and engineering portfolio of Sandeep Alajangi — Staff AI Infrastructure monographs, interactive hardware &amp; systems labs, clean-room C++20 projects (infercore, kvmesh, streamledger), career record, and notes beyond code." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
@@ -29,9 +29,32 @@
   </header>
 
   <div class="page-frame">
-    <div class="rev-strip">
-      <span><strong>REV</strong> 2026.12 &middot; ZERO-BUILD HTML5/CANVAS &middot; BAY AREA, CA</span>
-      <span><strong>CONTACT</strong> <a href="mailto:alajangi.sandeep@gmail.com">alajangi.sandeep@gmail.com</a></span>
+    <div class="rev-strip live-telemetry-strip" id="live-telemetry-strip">
+      <div class="tel-strip-left">
+        <button class="tel-toggle-btn" id="tel-drawer-toggle" type="button" aria-expanded="false" aria-controls="tel-waterfall-drawer" title="Inspect live browser navigation timing &amp; frame pacing">
+          <span class="tel-tag">/inferz</span>
+          <span id="tel-gpu">DETECTING SILICON</span>
+        </button>
+        <span class="tel-sep">&middot;</span>
+        <span id="tel-nav">TTFB --ms &middot; DOM --ms</span>
+        <span class="tel-sep hide-sm">&middot;</span>
+        <span class="tel-frame-wrap hide-sm" title="Rolling 48-frame rAF pacing (p99 ms)">
+          <span id="tel-frame">FRAME P99 --ms</span>
+          <svg id="tel-spark" class="tel-spark" width="52" height="12" viewBox="0 0 52 12" aria-hidden="true"></svg>
+        </span>
+      </div>
+      <div class="tel-strip-right">
+        <span class="hide-sm">BAY AREA, CA &middot;</span>
+        <a href="mailto:alajangi.sandeep@gmail.com">alajangi.sandeep@gmail.com</a>
+      </div>
+    </div>
+    <div class="tel-waterfall-drawer" id="tel-waterfall-drawer" hidden>
+      <div class="tel-wf-head">
+        <span><strong>CLIENT-SIDE /INFERZ PAGE PROFILER</strong> &middot; LIVE PERFORMANCE NAVIGATION TIMING &amp; GPU PROBE</span>
+        <span id="tel-wf-env">VIEWPORT --</span>
+      </div>
+      <div class="tel-wf-bar" id="tel-wf-bar" aria-label="Navigation timing waterfall"></div>
+      <div class="tel-wf-grid" id="tel-wf-grid"></div>
     </div>
 
     <!-- ==================== SPLIT MASTHEAD ==================== -->
