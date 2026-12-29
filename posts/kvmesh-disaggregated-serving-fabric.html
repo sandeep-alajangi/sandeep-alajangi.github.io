@@ -7,7 +7,7 @@
   <meta name="description" content="Systems monograph on kvmesh: layer-wise pipelined zero-copy SHM/TCP KV transfer with saturation fallback, bounded-load prefix locality routing, 3-tier VRAM->RAM->NVMe L* crossover, and 1,000x deduplicated telemetry sidecars." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="../assets/css/main.css" />
 </head>
@@ -91,21 +91,21 @@
             <span>HAND-TRACED TINY EXAMPLE // 4-LAYER PREFILL (20 MS COMP / LAYER)</span>
             <span>HEALTHY 2 MS DMA VS SATURATED 40 MS DMA</span>
           </div>
-          <pre class="worked-body">Setup: 4 Transformer layers (L0..L3), each takes 20 ms Prefill compute on Prefill worker (80 ms total).
+          <pre class="worked-body">Setup: 4 Transformer layers (L0..L3), 20 ms Prefill compute each (80 ms total).
 
-Case A &mdash; Healthy SHM/RDMA Link (2 ms KV DMA per layer; 8 ms total transfer):
-  Layer 0: Compute  0 -&gt; 20 ms | Async DMA 20 -&gt; 22 ms  (hidden inside L1 compute 20 -&gt; 40 ms)
-  Layer 1: Compute 20 -&gt; 40 ms | Async DMA 40 -&gt; 42 ms  (hidden inside L2 compute 40 -&gt; 60 ms)
-  Layer 2: Compute 40 -&gt; 60 ms | Async DMA 60 -&gt; 62 ms  (hidden inside L3 compute 60 -&gt; 80 ms)
-  Layer 3: Compute 60 -&gt; 80 ms | Async DMA 80 -&gt; 82 ms  (only final 2 ms exposed)
-  Decode starts at t = 82 ms (vs 88 ms bulk). On 28 layers, real Qwen-1.5B P-&gt;D hit 90.7% overlap.
+Case A &mdash; Healthy SHM/RDMA Link (2 ms KV DMA/layer; 8 ms total transfer):
+  Layer 0: Compute  0 -&gt; 20 ms | Async DMA 20 -&gt; 22 ms (hidden in L1 compute)
+  Layer 1: Compute 20 -&gt; 40 ms | Async DMA 40 -&gt; 42 ms (hidden in L2 compute)
+  Layer 2: Compute 40 -&gt; 60 ms | Async DMA 60 -&gt; 62 ms (hidden in L3 compute)
+  Layer 3: Compute 60 -&gt; 80 ms | Async DMA 80 -&gt; 82 ms (only 2 ms exposed)
+  Decode starts at t = 82 ms (vs 88 ms bulk). 28L Qwen-1.5B hit 90.7% overlap.
 
-Case B &mdash; What Physically Breaks When Link Drops 20&times; (40 ms DMA &gt; 20 ms Compute):
+Case B &mdash; What Breaks When Link Drops 20&times; (40 ms DMA &gt; 20 ms Compute):
   Layer 0: Compute  0 -&gt; 20 ms | DMA queued 20 -&gt;  60 ms
-  Layer 1: Compute 20 -&gt; 40 ms | DMA waits  60 -&gt; 100 ms  (20 ms behind compute)
-  Layer 2: Compute 40 -&gt; 60 ms | DMA waits 100 -&gt; 140 ms  (40 ms behind compute)
-  Layer 3: Compute 60 -&gt; 80 ms | DMA waits 140 -&gt; 180 ms  (100 ms exposed backlog)
-  Result : Queue grows linearly with L; emit_timestamp_ns skew triggers Saturation Fallback.</pre>
+  Layer 1: Compute 20 -&gt; 40 ms | DMA waits  60 -&gt; 100 ms (20 ms behind comp)
+  Layer 2: Compute 40 -&gt; 60 ms | DMA waits 100 -&gt; 140 ms (40 ms behind comp)
+  Layer 3: Compute 60 -&gt; 80 ms | DMA waits 140 -&gt; 180 ms (100 ms backlog)
+  Result : Backlog grows linearly with L; skew triggers Saturation Fallback.</pre>
           <div class="worked-note">
             <strong>What physically breaks if you remove pipelining or saturation fallback:</strong> Removing layer-wise overlap exposes the entire bulk KV transfer on top of TTFT; removing saturation fallback under a throttled link piles up an unbounded DMA queue that ruins TTFT worse than local chunked prefill.
           </div>
@@ -166,25 +166,31 @@ Case B &mdash; What Physically Breaks When Link Drops 20&times; (40 ms DMA &gt; 
           <div class="viz-footnote" id="pd-footnote"></div>
         </div>
 
-        <div class="code-wrap">
+        <div class="code-wrap" data-lang="cpp">
           <div class="code-header">
-            <span>Zero-Copy Wire Headers (32B + 48B = 80B) &mdash; <a href="https://github.com/sandeep-alajangi/kvmesh/blob/main/include/kvmesh/wire_protocol.hpp#L117-L154" target="_blank" rel="noopener" style="color:inherit;">include/kvmesh/wire_protocol.hpp#L117-L154</a></span>
-            <button class="copy-btn" type="button">Copy</button>
+            <div class="code-header-left">
+              <span class="code-lang">C++20</span>
+              <span class="code-title">Zero-Copy Wire Headers (32 B + 48 B = 80 B)</span>
+            </div>
+            <div class="code-header-right">
+              <a class="code-source" href="https://github.com/sandeep-alajangi/kvmesh/blob/main/include/kvmesh/wire_protocol.hpp#L117-L154" target="_blank" rel="noopener"><span>wire_protocol.hpp:117&ndash;154</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
           </div>
-          <pre><code>// 32-byte outer frame header: magic = 0x4B564D31u ("KVM1"), IEEE 802.3 CRC32 (0xEDB88320)
+          <pre><code class="language-cpp">// 32 B outer frame: magic = 0x4B564D31u ("KVM1"), IEEE 802.3 CRC32
 struct FrameHeader {
-  uint32_t magic = kWireMagic;            // [0..4)   0x4B564D31u ("KVM1")
-  uint16_t version = kWireVersion;        // [4..6)   Protocol version (1)
+  uint32_t magic = kWireMagic;          // [0..4)   0x4B564D31u ("KVM1")
+  uint16_t version = kWireVersion;      // [4..6)   Protocol version (1)
   MessageType msg_type = MessageType::kKvLayerChunk;
-  uint8_t flags = kFrameFlagVerifyCrc;    // [7]      FrameFlags bitmask
-  uint32_t payload_len = 0;               // [8..12)  Bytes following FrameHeader
+  uint8_t flags = kFrameFlagVerifyCrc;  // [7]      FrameFlags bitmask
+  uint32_t payload_len = 0;             // [8..12)  Bytes after header
   uint32_t reserved = 0;
-  uint64_t seq_id = 0;                    // [16..24) Monotonic frame sequence ID
-  uint32_t header_crc32 = 0;              // [24..28) IEEE 802.3 CRC32 over [0..24)
-  uint32_t payload_crc32 = 0;             // [28..32) IEEE 802.3 CRC32 over payload
+  uint64_t seq_id = 0;                  // [16..24) Monotonic sequence ID
+  uint32_t header_crc32 = 0;            // [24..28) CRC32 over [0..24)
+  uint32_t payload_crc32 = 0;           // [28..32) CRC32 over payload
 };
 
-// 48-byte KV layer chunk sub-header (32B + 48B = 80B keeps KV payload 16B aligned)
+// 48 B KV chunk header (32 B + 48 B = 80 B keeps KV payload 16 B aligned)
 struct KvLayerChunkHeader {
   uint64_t request_id = 0;
   uint32_t layer_id = 0;
@@ -193,10 +199,10 @@ struct KvLayerChunkHeader {
   uint32_t num_tokens = 0;
   uint16_t n_kv_heads = 0;
   uint16_t head_dim = 0;
-  uint16_t dtype_bytes = 2;               // FP16/BF16 = 2, FP8 = 1
+  uint16_t dtype_bytes = 2;             // FP16/BF16 = 2, FP8 = 1
   uint16_t chunk_flags = 0;
-  uint64_t kv_bytes = 0;                  // 2 * n_kv_heads * head_dim * num_tokens * dtype_bytes
-  uint64_t emit_timestamp_ns = 0;         // Monotonic clock for saturation-skew detection
+  uint64_t kv_bytes = 0;                // 2 * H_kv * d_h * tok * dtype_B
+  uint64_t emit_timestamp_ns = 0;       // Monotonic clock for skew check
 };</code></pre>
         </div>
 
@@ -259,13 +265,13 @@ struct KvLayerChunkHeader {
         <div class="math-block" data-eq="2">
           $$T_{\text{recomp}}(L) = \frac{2 P L + 2 L_{\text{layers}} d \, L^2}{\Pi_{\text{eff}}}, \qquad T_{\text{fetch}}(L) = t_{\text{lat}} + \frac{L \cdot \text{KV}_{\text{tok}}}{\beta_{\text{tier}}}$$
         </div>
+        <p>
+          Solving $T_{\text{fetch}}(L^*) = T_{\text{recomp}}(L^*)$ yields the tier-specific admission threshold $L^*$: prefixes shorter than $L^*$ are discarded on eviction and recomputed on demand; prefixes longer than $L^*$ are demoted cleanly to DRAM or NVMe and prefetched asynchronously on session resumption.
+        </p>
         <aside class="sidenote">
           <strong>Why L* Always Exists</strong>
           Storage transfer latency grows strictly linearly $O(L)$ while causal self-attention compute grows quadratically $O(L^2)$. Above $L^*$, even NVMe reads outrun Tensor Core recomputation.
         </aside>
-        <p>
-          Solving $T_{\text{fetch}}(L^*) = T_{\text{recomp}}(L^*)$ yields the tier-specific admission threshold $L^*$: prefixes shorter than $L^*$ are discarded on eviction and recomputed on demand; prefixes longer than $L^*$ are demoted cleanly to DRAM or NVMe and prefetched asynchronously on session resumption.
-        </p>
 
         <!-- INTERACTIVE LAB 3: 3-TIER L* CROSSOVER -->
         <div class="viz-card" id="viz-tier-crossover">
@@ -331,11 +337,18 @@ struct KvLayerChunkHeader {
           Synchronous telemetry serialization on serving worker threads causes tail latency spikes at high QPS. <code>kvmesh</code> decouples observability through a cache-line-aligned SPSC shared-memory ring buffer (<strong>1.8 ns</strong> SPSC push/pop, zero locks, zero syscalls) drained by an out-of-process sidecar performing up to 2,500&times; structural deduplication across recurring routing templates. Alongside the data plane, a 256-GPU discrete-event fleet simulator sweeps $N_P : N_D$ ratios to maximize Goodput-per-GPU-Dollar, validated under a chaos fault-injection harness (dropped decode nodes, mid-flight SHM stalls, IEEE 802.3 CRC32 bit flips, and Zipf traffic bursts).
         </p>
 
+        <div class="callout">
+          <div class="callout-title">Roadmap Extensions Verified on Linux x86_64 &middot; 4-Core Intel Xeon (AVX2 / FMA / F16C)</div>
+          <p>
+            Two transport and wire-efficiency extensions were added and verified under ASan, TSan, and Release (40/40 tests): <strong>RDMA / UCX Transport</strong> (<code>UcxRdmaTransport</code> with compile-time UCX/ibverbs auto-detection, MR lkey/rkey bounds checks at <strong>732.5 ns/op</strong>, and POSIX-SHM Verbs loopback) executing 28-layer pipelined transfer with zero engine changes at <strong>92.10% overlap</strong> (<strong>&minus;58.71% TTFT</strong>, exposed <code>76.17 &rarr; 3.85 ms</code>, 2 MiB <code>RDMA_WRITE_WITH_IMM</code> p50 <code>320.9 &mu;s</code>); and <strong>Wire KV Quantization</strong> (<code>kv_quant.{hpp,cpp}</code>: F16C FP16, AVX2 BF16, and AVX2 FP8 E4M3) achieving <strong>3.88&times;</strong> wire reduction (<code>cosine 0.999732</code>, shrinking 128K Llama-3-8B KV from <code>32.0 &rarr; 8.25 GiB</code>) and lifting E2E TCP throughput by <strong>3.86&times;</strong> (<code>194.35 &rarr; 50.29 ms</code>) and 1.0 GB/s RDMA BF16 by <strong>2.39&times;</strong> (<code>134.33 &rarr; 56.19 ms</code>).
+          </p>
+        </div>
+
         <div class="bench-panel" data-benchmark-project="kvmesh">
           <div class="bench-head">
             <div>
               <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>kvmesh</code></strong>
-              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>kvmesh/benchmarks/results/summary.json</code></div>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>summary.json</code> + <code>e2e_infercore_disagg.json</code> (M5 Pro) &middot; <code>extensions_x86_64.json</code> (Linux Xeon)</div>
             </div>
             <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
           </div>

@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sandeep Alajangi — Personal Website &amp; Staff AI Infrastructure Portfolio</title>
-  <meta name="description" content="Personal website and engineering portfolio of Sandeep Alajangi — Staff AI Infrastructure monographs, interactive hardware &amp; systems labs, clean-room C++20 projects (infercore, kvmesh, streamledger), career record, and notes beyond code." />
+  <meta name="description" content="Personal website and engineering portfolio of Sandeep Alajangi — Staff AI Infrastructure monographs, interactive hardware &amp; systems labs, clean-room C++20 projects (infercore, kvmesh, streamledger, meshgrad), career record, and notes beyond code." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/main.css" />
 </head>
 <body>
@@ -199,7 +199,7 @@
       </div>
 
       <div class="flush-grid-2">
-        <article class="cell" style="grid-column: 1 / -1;">
+        <article class="cell cell-featured" style="grid-column: 1 / -1;">
           <div class="cell-meta">
             <span class="spec-tag sig-bw">ENG-000 // FOUNDATIONS</span>
             <span>1 INSTRUMENT + 200MS SILICON PROBE &middot; 14 MIN</span>
@@ -285,7 +285,7 @@
     <section class="band" id="systems">
       <div class="band-head">
         <h2 class="band-title"><span class="idx">02 //</span>Clean-Room C++20 Systems</h2>
-        <span class="band-note">Verified Apple M5 Pro Feed: <code>assets/data/benchmarks.json</code></span>
+        <span class="band-note">Live Empirical Feed: <code>assets/data/benchmarks.json</code></span>
       </div>
 
       <div class="flush-grid-2">
@@ -297,7 +297,7 @@
           </div>
           <h3><a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore</a></h3>
           <p>
-            From-scratch C++20 LLM runtime: <code>mmap</code> Safetensors, tiled FlashAttention, INT4/INT8 GEMV, Paged KV allocator with CoW and preemption, Radix prefix cache, Sarathi chunked prefill scheduler, and <code>/inferz</code> Perfetto profiler.
+            From-scratch C++20 LLM runtime: <code>mmap</code> Safetensors, tiled FlashAttention, INT4/INT8 GEMV &amp; batched prefill GEMM, Paged KV with CoW, Radix prefix cache, Sarathi chunked prefill, fused QKV+Gate/Up, exact speculative decoding, and <code>/inferz</code> Perfetto profiler.
           </p>
           <div class="sys-bench-mini" data-benchmark-project="infercore">
             <div class="sys-bench-head">
@@ -315,12 +315,12 @@
         <!-- kvmesh -->
         <div class="cell">
           <div class="cell-meta">
-            <span class="spec-tag sig-orange">C++20 &middot; POSIX SHM / TCP</span>
+            <span class="spec-tag sig-orange">C++20 &middot; SHM / TCP / RDMA</span>
             <span>SERVING FABRIC</span>
           </div>
           <h3><a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh</a></h3>
           <p>
-            Disaggregated Prefill&ndash;Decode router and KV fabric: layer-wise pipelined zero-copy SHM/TCP KV transfer with saturation fallback, bounded-load prefix locality router, 3-tier VRAM&rarr;RAM&rarr;NVMe offload, lock-free 1,000&times; dedup sidecar, chaos harness, and 256-GPU simulator.
+            Disaggregated Prefill&ndash;Decode router and KV fabric: layer-wise pipelined zero-copy SHM/TCP/RDMA-UCX KV transfer, FP16/BF16/FP8 wire quantization, bounded-load locality routing, 3-tier VRAM&rarr;RAM&rarr;NVMe offload, lock-free 1,000&times; dedup sidecar, chaos harness, and 256-GPU sim.
           </p>
           <div class="sys-bench-mini" data-benchmark-project="kvmesh">
             <div class="sys-bench-head">
@@ -338,12 +338,12 @@
         <!-- streamledger -->
         <div class="cell">
           <div class="cell-meta">
-            <span class="spec-tag sig-ok">C++20 &middot; ARROW C ABI</span>
+            <span class="spec-tag sig-ok">C++20 &middot; ARROW / IO_URING / SQL</span>
             <span>DATA &amp; LINEAGE</span>
           </div>
           <h3><a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener">streamledger</a></h3>
           <p>
-            Multimodal sharded data engine and provenance ledger: zero-copy Arrow C Data Interface, deterministic warm-start prefetch, SHA-256 verified DAG operator fusion, 1,000&times; iterator-init deduplicated Merkle lineage + 3-phase combiner, and stall attribution profiler.
+            Multimodal sharded data engine and provenance ledger: zero-copy Arrow C ABI &amp; Parquet adapter, Linux <code>io_uring</code> async <code>O_DIRECT</code>, deterministic warm-start prefetch, SHA-256 verified DAG fusion, 1,000&times; dedup Merkle lineage + DuckDB SQL audit, and stall profiler.
           </p>
           <div class="sys-bench-mini" data-benchmark-project="streamledger">
             <div class="sys-bench-head">
@@ -382,19 +382,19 @@
         </div>
       </div>
 
-      <!-- Compact 2-Row Foundational Archive Strip -->
-      <div class="archive-ledger" aria-label="Foundational Repository Archive">
+      <!-- Upstream Open-Source Contributions Ledger -->
+      <div class="archive-ledger" aria-label="Upstream Open-Source Contributions">
         <div class="archive-row">
-          <span class="arch-tag">ARCHIVE // 01</span>
-          <a class="arch-name" href="https://github.com/sandeep-alajangi/attention-is-all-you-need-build-the-transformer-from-scratch" target="_blank" rel="noopener">transformer-from-scratch</a>
-          <span class="arch-desc">PyTorch first-principles Encoder&ndash;Decoder Transformer (scaled dot-product attention, multi-head projections, positional encodings, training loop).</span>
-          <a class="mono ic-link" style="font-size:0.72rem;" href="https://github.com/sandeep-alajangi/attention-is-all-you-need-build-the-transformer-from-scratch" target="_blank" rel="noopener"><span>REPO</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+          <span class="arch-tag">UPSTREAM // 01</span>
+          <a class="arch-name" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener">tensorflow/tf.data warm_start</a>
+          <span class="arch-desc">Shipped TF 2.15 asynchronous iterator warm-start prefetch: 6.5&times; faster time-to-first-batch and 41% shorter LLM fine-tuning startup.</span>
+          <a class="mono ic-link" style="font-size:0.72rem;" href="posts/streamledger-zero-copy-data-lineage.html" ><span>ENG-003</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
         </div>
         <div class="archive-row">
-          <span class="arch-tag">ARCHIVE // 02</span>
-          <a class="arch-name" href="https://github.com/sandeep-alajangi/TensorTonic-Solutions" target="_blank" rel="noopener">TensorTonic-Solutions</a>
-          <span class="arch-desc">Vectorized tensor manipulation, numerical stability, broadcasting semantics, and backpropagation kernel exercises.</span>
-          <a class="mono ic-link" style="font-size:0.72rem;" href="https://github.com/sandeep-alajangi/TensorTonic-Solutions" target="_blank" rel="noopener"><span>REPO</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+          <span class="arch-tag">UPSTREAM // 02</span>
+          <a class="arch-name" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener">Grappler parallel_map_fusion</a>
+          <span class="arch-desc">Algebraic DAG fusion pass collapsing parallel map buffers in upstream TensorFlow, saving 50 GB host RAM per job and 51 eng-years.</span>
+          <a class="mono ic-link" style="font-size:0.72rem;" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener"><span>UPSTREAM</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
         </div>
       </div>
     </section>

@@ -7,7 +7,7 @@
   <meta name="description" content="Systems monograph on infercore: mmap Safetensors weight views, GQA/RoPE/SwiGLU, online-softmax FlashAttention, Paged KV virtual memory with CoW, Radix prefix caching, and Sarathi chunked prefill scheduling." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="../assets/css/main.css" />
 </head>
@@ -76,32 +76,40 @@
         <p>
           Reading a 16 GiB checkpoint through buffered <code>fread</code> allocates duplicate host copies, stalls cold start for seconds, and triggers avoidable OS page-cache evictions. The Safetensors format places an 8-byte little-endian header length and UTF-8 JSON tensor table ahead of tightly packed, aligned tensor payloads.
         </p>
-        <div class="code-wrap">
+        <div class="code-wrap" data-lang="cpp">
           <div class="code-header">
-            <span>Zero-Copy Safetensors mmap &amp; TensorView &mdash; <a href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/safetensors.hpp#L17-L62" target="_blank" rel="noopener" style="color:inherit;">safetensors.hpp#L17-L62</a> &middot; <a href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/tensor.hpp#L58-L87" target="_blank" rel="noopener" style="color:inherit;">tensor.hpp#L58-L87</a></span>
-            <button class="copy-btn" type="button">Copy</button>
+            <div class="code-header-left">
+              <span class="code-lang">C++20</span>
+              <span class="code-title">Zero-Copy Safetensors mmap &amp; TensorView</span>
+            </div>
+            <div class="code-header-right">
+              <a class="code-source" href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/safetensors.hpp#L17-L62" target="_blank" rel="noopener"><span>safetensors.hpp:17&ndash;62</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+              <a class="code-source" href="https://github.com/sandeep-alajangi/infercore/blob/main/include/infercore/tensor.hpp#L58-L87" target="_blank" rel="noopener"><span>tensor.hpp:58&ndash;87</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
           </div>
-          <pre><code>// Binary layout: [0..8) uint64_t header_len | [8..8+len) UTF-8 JSON | [8+len..EOF) raw payload
-// mmap(PROT_READ, MAP_PRIVATE) + madvise(MADV_SEQUENTIAL) in src/core/safetensors.cpp:194
+          <pre><code class="language-cpp">// Layout: [0..8) uint64_t header_len | [8..8+len) JSON | [8+len..EOF) payload
+// mmap(PROT_READ, MAP_PRIVATE) + madvise(MADV_SEQUENTIAL) in safetensors.cpp
 
 struct SafetensorsEntry {
   std::string name;
   DType dtype = DType::F32;
   std::vector&lt;int64_t&gt; shape;
-  uint64_t data_offset_start = 0;  // Relative to start of tensor payload section
+  uint64_t data_offset_start = 0;  // Relative to tensor payload base
   uint64_t data_offset_end = 0;
 };
 
 class TensorView {
  public:
-  TensorView(const std::byte* data, DType dtype, std::vector&lt;int64_t&gt; shape, size_t nbytes);
+  TensorView(const std::byte* data, DType dtype,
+             std::vector&lt;int64_t&gt; shape, size_t nbytes);
   [[nodiscard]] const std::byte* raw_data() const noexcept { return data_; }
   [[nodiscard]] DType dtype() const noexcept { return dtype_; }
   [[nodiscard]] size_t nbytes() const noexcept { return nbytes_; }
   [[nodiscard]] std::span&lt;const uint16_t&gt; as_u16() const;
   void decode_row_to_f32(int64_t row_idx, float* dst) const;
  private:
-  const std::byte* data_ = nullptr; // Non-owning pointer into page-cache mmap region
+  const std::byte* data_ = nullptr; // Non-owning view into page-cache mmap
   DType dtype_ = DType::F32;
   std::vector&lt;int64_t&gt; shape_;
   size_t numel_ = 0;
@@ -125,13 +133,13 @@ class TensorView {
         <div class="math-block" data-eq="2">
           $$O^{\text{new}} = \frac{1}{\ell^{\text{new}}}\!\left(\ell^{\text{old}} e^{m^{\text{old}} - m^{\text{new}}} O^{\text{old}} + e^{\tilde{m} - m^{\text{new}}} \tilde{P} V_j\right)$$
         </div>
+        <p>
+          Off-chip attention traffic falls from $O(S^2)$ to $O(S^2 d_h^2 / M_{\text{SRAM}})$, eliminating intermediate score writes and keeping prefill firmly compute-bound across long contexts.
+        </p>
         <aside class="sidenote">
           <strong>Backend Dispatch</strong>
           During single-batch Decode (1.0 FLOP/B in BF16), linear layers dispatch to quantized INT4 group-32 (<code>i4_g32</code>) GEMV kernels that dequantize packed nibbles inside SIMD registers (Metal MSL, Accelerate AMX, or CUDA warp shuffles).
         </aside>
-        <p>
-          Off-chip attention traffic falls from $O(S^2)$ to $O(S^2 d_h^2 / M_{\text{SRAM}})$, eliminating intermediate score writes and keeping prefill firmly compute-bound across long contexts.
-        </p>
 
         <h2>4. Virtual Memory for KV Cache: PagedAttention &amp; CoW</h2>
         <p>
@@ -140,18 +148,22 @@ class TensorView {
         <p>
           Internal waste is strictly bounded by $(B - 1)$ tokens on the final active block only—under 4% for typical generations, compared with 60%&ndash;80% under contiguous reservation. External fragmentation drops to exactly zero. When beam search or parallel sampling forks a sequence, <code>infercore</code> duplicates only the integer block table and increments each shared block's <code>ref_count</code>, deferring physical copies until a forked sequence appends into a shared tail block (<strong>Copy-on-Write</strong>).
         </p>
+        <aside class="sidenote">
+          <strong>Reproducing CoW Split</strong>
+          In Fig 01.1 below, click <code>+ New Req</code> until Contiguous OOMs at 4 sequences, then click <code>Fork Beam (CoW)</code> (0 blocks copied, <code>COWx2</code>). Clicking <code>+ Decode (+10)</code> copies only the mutated tail block while prefix blocks stay shared.
+        </aside>
 
         <div class="worked-example">
           <div class="worked-head">
             <span>HAND-TRACED TINY EXAMPLE // 4-BLOCK KV POOL (BLOCK_SIZE = 16, 64 SLOTS)</span>
             <span>CONTIGUOUS VS PAGED + COW</span>
           </div>
-          <pre class="worked-body">Workload: R0 = 18 tokens, R1 = 19 tokens (both share a 16-token system prompt; max_seq_len = 32)
+          <pre class="worked-body">Workload: R0 = 18 tok, R1 = 19 tok (shared 16-tok system prompt; max_seq = 32)
 
-1. Contiguous Pre-Allocation (must reserve 2 contiguous blocks = 32 slots per request):
+1. Contiguous Pre-Allocation (reserves 2 blocks = 32 slots per request):
    Pool: [ R0: 16/16 | R0: 2/16 (14 idle) | R1: 16/16 | R1: 3/16 (13 idle) ]
-   Result: 64/64 slots pinned, 27 slots wasted (42.2%), system prompt stored TWICE.
-           Next arriving request R2 -&gt; IMMEDIATE OOM despite 27 empty token slots.
+   Result: 64/64 slots pinned, 27 wasted (42.2%), system prompt stored TWICE.
+           Next arriving request R2 -&gt; IMMEDIATE OOM despite 27 empty slots.
 
 2. infercore Paged Block Table + Copy-on-Write:
    Physical Pool:
@@ -159,8 +171,8 @@ class TensorView {
      P01 = [R0  2/16]   ref=1 (private tail for R0)
      P02 = [R1  3/16]   ref=1 (private tail for R1)
      P03 = [FREE 0/16]  ref=0 (available immediately for R2)
-   Block Tables: R0 -&gt; [L0-&gt;P00*, L1-&gt;P01]  |  R1 -&gt; [L0-&gt;P00*, L1-&gt;P02]
-   Result: 3/4 blocks used (25% headroom left for R2), 0 duplicate prompt bytes, 0 external waste.</pre>
+   Block Tables: R0 -&gt; [L0-&gt;P00*, L1-&gt;P01] | R1 -&gt; [L0-&gt;P00*, L1-&gt;P02]
+   Result: 3/4 blocks used (25% headroom for R2), 0 duplicate prompt bytes.</pre>
           <div class="worked-note">
             <strong>What physically breaks if you remove Copy-on-Write paging:</strong> Every parallel beam or shared-system-prompt tenant duplicates the same prefix KV pages and pre-reserves worst-case sequence lengths, cutting maximum serving batch size <em>B</em> by 3&ndash;5&times; and locking decode far to the left of the roofline ridge.
           </div>
@@ -185,11 +197,6 @@ class TensorView {
           <div class="viz-metrics" id="paged-kv-metrics"></div>
           <div class="viz-footnote" id="paged-kv-log"></div>
         </div>
-
-        <aside class="sidenote">
-          <strong>Reproducing CoW Split</strong>
-          Click <code>+ New Req</code> until Contiguous OOMs at 4 sequences, then click <code>Fork Beam (CoW)</code> (0 blocks copied, emerald <code>COWx2</code>). Clicking <code>+ Decode (+10)</code> copies only the mutated tail block while prefix blocks stay shared.
-        </aside>
 
         <h2>5. Prefix KV Reuse: Compressed Radix Trees</h2>
         <p>
@@ -310,11 +317,18 @@ class TensorView {
           </p>
         </div>
 
+        <div class="callout">
+          <div class="callout-title">Roadmap Extensions Verified on Linux x86_64 &middot; 4-Core Intel Xeon (AVX2 / FMA / F16C)</div>
+          <p>
+            Beyond the Apple M5 Pro Metal baseline, four engine extensions were implemented and verified under ASan, TSan, and Release (32/32 tests): <strong>Batched Prefill GEMM</strong> (<code>MR=4</code> AVX2+FMA+F16C / Metal <code>simdgroup_matrix</code>) reaching <strong>131.05 GFLOP/s</strong> FP16 (<strong>2.95&times;</strong> kernel, <strong>7.80&times;</strong> E2E 64-tok prefill at <code>1,319.67 tok/s</code>); <strong>Live Continuous Serving</strong> on <code>PagedKVCache</code> + Radix Reuse achieving <strong>4.09&times;</strong> throughput across 16 concurrent requests (<code>376.40 vs 92.06 out-tok/s</code>, <strong>75.29%</strong> Radix hit rate); <strong>Fused QKV + Gate/Up</strong> projections (<strong>1.48&times;</strong> FP16 / <strong>1.40&times;</strong> INT4, zero extra weight bytes, <code>0.00</code> error); and <strong>Exact Speculative Decoding</strong> (<strong>1.97&times;</strong> greedy speedup at 100% acceptance with <code>8</code> vs <code>39</code> target passes, plus Leviathan stochastic rejection sampling at <code>max_bin_err=0.0069</code>).
+          </p>
+        </div>
+
         <div class="bench-panel" data-benchmark-project="infercore">
           <div class="bench-head">
             <div>
               <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>infercore</code></strong>
-              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>infercore/benchmarks/results/summary.json</code></div>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>summary.json</code> + <code>qwen7b_summary.json</code> (M5 Pro) &middot; <code>extensions_x86_64.json</code> (Linux Xeon)</div>
             </div>
             <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
           </div>

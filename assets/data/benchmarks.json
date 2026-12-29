@@ -1,17 +1,23 @@
 {
-  "schema_version": "1.2.0",
+  "schema_version": "1.3.0",
   "last_updated": "2026-12-29",
-  "hardware_profile": "Apple M5 Pro · 18-core CPU · 20-core Metal 4 GPU · 48 GiB Unified Memory · macOS arm64",
-  "policy": "All measured figures verbatim from verified benchmarks/results/*.json runs on Apple M5 Pro. Analytical/simulated sweeps are explicitly tagged.",
+  "hardware_profiles": {
+    "apple_m5_pro": "Apple M5 Pro · 18-core CPU · 20-core Metal 4 GPU · 48 GiB Unified Memory · macOS arm64",
+    "linux_x86_64": "Linux x86_64 · 4-core Intel Xeon @ 2.30 GHz (AVX2/FMA/F16C) · 15.6 GiB RAM · GCC 13.3"
+  },
+  "policy": "All measured figures verbatim from verified benchmarks/results/*.json artifacts. Apple M5 Pro and Linux x86_64 hardware profiles are explicitly separated; analytical or discrete-event models are tagged as such.",
   "projects": {
     "infercore": {
       "repo": "https://github.com/sandeep-alajangi/infercore",
-      "status": "verified_m5_pro",
-      "source_artifact": "infercore/benchmarks/results/summary.json + qwen7b_summary.json",
+      "status": "verified_multi_hw",
+      "compact_badge_label": "VERIFIED · APPLE M5 PRO",
+      "badge_label": "VERIFIED · M5 PRO + X86_64",
+      "source_artifact": "infercore/benchmarks/results/{summary,qwen7b_summary,extensions_x86_64}.json",
       "metrics": [
         {
           "id": "qwen15b_batched_metal",
           "label": "Qwen2.5-1.5B Batched Metal",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "139.0",
           "unit": "tok/s (INT4)",
           "analytical_note": "7.20 ms TPOT single-cmdbuf Metal (9.85x vs sync); INT8 93.9 tok/s (10.65 ms), FP16 55.4 tok/s; 8.90 ms mmap; PyTorch cos F16 1.0000 / I8 0.9999 / I4 0.9686"
@@ -19,6 +25,7 @@
         {
           "id": "qwen7b_batched_metal",
           "label": "Qwen2.5-7B Batched Metal",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "49.0",
           "unit": "tok/s (INT4)",
           "analytical_note": "7.6B 4-shard mmap 8.69 ms; INT4 20.4 ms TPOT (216.6 GB/s), INT8 30.8 tok/s (244.9 GB/s), FP16 18.5 tok/s @ 262.3 GB/s (96.1% of 273 GB/s roofline)"
@@ -26,6 +33,7 @@
         {
           "id": "paged_kv_waste",
           "label": "Paged KV Waste / 8-Way CoW",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "2.67%",
           "unit": "(-83.1% CoW)",
           "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 13.9x tiled Metal FlashAttention (3.91 vs 54.54 ms, S=512)"
@@ -33,20 +41,40 @@
         {
           "id": "radix_sarathi",
           "label": "Radix Prefill / Sarathi SLO",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "6.15x",
           "unit": "(70.8% SLO)",
           "analytical_note": "83.7% Radix hit rate (2.48 us/op); Sarathi C=128 lifts SLO 45.8%->70.8% & cuts P99 ITL 157.8->29.4 ms (roofline-calibrated step sim)"
+        },
+        {
+          "id": "paged_serving_gemm_x86",
+          "label": "Paged Serving / Batched GEMM",
+          "hw_tag": "LINUX X86_64",
+          "measured": "4.09x",
+          "unit": "(376.4 tok/s)",
+          "analytical_note": "16-req live paged serving + 75.29% Radix hit (425.1 vs 1,738.0 ms, 100% parity); MR=4 AVX2/F16C prefill GEMM 131.05 GFLOP/s (2.95x kernel, 7.80x E2E)"
+        },
+        {
+          "id": "speculative_fused_x86",
+          "label": "Speculative / Fused QKV+MLP",
+          "hw_tag": "LINUX X86_64",
+          "measured": "1.97x",
+          "unit": "(1.48x fused)",
+          "analytical_note": "Exact greedy speculative decoding (16L vs 2L draft, K=4, 100% accept, 8 vs 39 passes; Leviathan max_bin_err=0.0069); fused QKV+GateUp 1.48x FP16 / 1.40x INT4"
         }
       ]
     },
     "kvmesh": {
       "repo": "https://github.com/sandeep-alajangi/kvmesh",
-      "status": "verified_m5_pro",
-      "source_artifact": "kvmesh/benchmarks/results/e2e_infercore_disagg.json + summary.json",
+      "status": "verified_multi_hw",
+      "compact_badge_label": "VERIFIED · APPLE M5 PRO",
+      "badge_label": "VERIFIED · M5 PRO + X86_64",
+      "source_artifact": "kvmesh/benchmarks/results/{e2e_infercore_disagg,summary,extensions_x86_64}.json",
       "metrics": [
         {
           "id": "e2e_2proc_disagg",
           "label": "2-Proc Qwen-1.5B P->D E2E",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "4.32x",
           "unit": "vs coloc F16",
           "analytical_note": "Real 2-process Qwen2.5-1.5B: 16/16 bit-exact tokens, 0.0000 logit diff, 90.7% 28-layer overlap (0.15 ms exposed), 1.35x vs coloc AMX"
@@ -54,6 +82,7 @@
         {
           "id": "shm_zero_copy_gbps",
           "label": "Zero-Copy POSIX SHM BW",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "41.95",
           "unit": "GB/s",
           "analytical_note": "16.9 us P50 / 37.2 us P99 (2 MiB frame); 96.1% 28L pipeline overlap (-37.4% TTFT); 0 lost responses in worker-kill chaos"
@@ -61,6 +90,7 @@
         {
           "id": "sidecar_dedup_ratio",
           "label": "Lock-Free Sidecar Dedup",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "2,500x",
           "unit": "(0.22% OH)",
           "analytical_note": "15.05M events/s ingestion, 1.8 ns SPSC push/pop, 2,000x byte compression, 0.217% hot-path overhead"
@@ -68,20 +98,40 @@
         {
           "id": "tiered_fleet_slo",
           "label": "NVMe Prefetch / 256-GPU Sim",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "48.6x",
           "unit": "(99.97% SLO)",
           "analytical_note": "NVMe 180 us -> 3.7 us prefetched; 96P:160D locality sim reaches 99.97% SLO (80.7% hit) vs 45.3% colocated (discrete-event sim)"
+        },
+        {
+          "id": "rdma_ucx_pipeline_x86",
+          "label": "RDMA / UCX 28L Pipeline",
+          "hw_tag": "LINUX X86_64",
+          "measured": "92.10%",
+          "unit": "(-58.7% TTFT)",
+          "analytical_note": "UcxRdmaTransport (Verbs loopback, MR reg 732.5 ns/op, 2 MiB WRITE_WITH_IMM p50 320.9 us): 28L bulk 141.9 -> 58.6 ms (exposed 76.2 -> 3.85 ms)"
+        },
+        {
+          "id": "wire_fp8_quant_x86",
+          "label": "FP8 E4M3 Wire KV Quant",
+          "hw_tag": "LINUX X86_64",
+          "measured": "3.88x",
+          "unit": "(3.86x TCP)",
+          "analytical_note": "AVX2 FP8 E4M3 (cosine 0.999732, 128K 8B KV 32.0 -> 8.25 GiB): E2E TCP 194.4 -> 50.3 ms (3.86x); F16C FP16 2.00x (cos 1.0000), AVX2 BF16 2.39x RDMA"
         }
       ]
     },
     "streamledger": {
       "repo": "https://github.com/sandeep-alajangi/streamledger",
-      "status": "verified_m5_pro",
-      "source_artifact": "streamledger/benchmarks/results/scale_stress_100m.json + summary.json",
+      "status": "verified_multi_hw",
+      "compact_badge_label": "VERIFIED · APPLE M5 PRO",
+      "badge_label": "VERIFIED · M5 PRO + X86_64",
+      "source_artifact": "streamledger/benchmarks/results/{scale_stress_100m,summary,extensions_x86_64}.json",
       "metrics": [
         {
           "id": "out_of_core_8gib_mmap",
           "label": "8 GiB Out-of-Core Arrow",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "86.62",
           "unit": "GiB/s (16T)",
           "analytical_note": "8.0 GiB corpus mmap zero-copy; fused pipeline 39.94 GiB/s (+79.1 MiB phys RAM); cold NVMe nocache 54.8 GiB/s (8T)"
@@ -89,6 +139,7 @@
         {
           "id": "combiner_100m_stress",
           "label": "100M Lineage 3-Ph Combiner",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "545.3M",
           "unit": "ev/s (28.0x)",
           "analytical_note": "100M events reduced in 183.4 ms (16T) vs 5,144 ms naive sort (28.0x); 1,000x dedup; 2,500-shard Merkle verified & tamper-tested in 4.3 ms"
@@ -96,6 +147,7 @@
         {
           "id": "dag_fusion_gbps",
           "label": "Verified C++20 DAG Fusion",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "73.69",
           "unit": "GB/s (0 B RAM)",
           "analytical_note": "3.48x vs unfused C++, 1,672x vs Python map; 0 B peak intermediate RAM vs 64 MiB unfused; max diff 2.38e-7"
@@ -103,44 +155,66 @@
         {
           "id": "warm_start_mps",
           "label": "Warm-Start / MPS Training",
+          "hw_tag": "APPLE M5 PRO",
           "measured": "402.6",
           "unit": "steps/s",
           "analytical_note": "C++ warm-start 1,967x first batch (14.6 ms->7.4 us); PyTorch MPS 3.85x vs nw=4 cold (82.7% accel util, 100% stall attribution)"
+        },
+        {
+          "id": "io_uring_direct_x86",
+          "label": "Linux io_uring O_DIRECT",
+          "hw_tag": "LINUX X86_64",
+          "measured": "7,737",
+          "unit": "IOPS (5.65x)",
+          "analytical_note": "Native Linux 6.18 io_uring QD=32: 4 KiB rand 5.65x vs pread (1,370 IOPS); 64 KiB chunked 308.7 MB/s (4.55x vs 67.8 MB/s); 32.0x fewer syscalls"
+        },
+        {
+          "id": "parquet_duckdb_sql_x86",
+          "label": "Parquet 0-Copy / DuckDB SQL",
+          "hw_tag": "LINUX X86_64",
+          "measured": "10.55x",
+          "unit": "(13.3 ms SQL)",
+          "analytical_note": "Exact PyArrow==C++==NumPy==Torch ptr identity (369.2 vs 3,895.0 ms); DuckDB live Merkle UDF blast-radius 13.3 ms over 100 runs / 6,400 proofs"
         }
       ]
     },
     "meshgrad": {
       "repo": "https://github.com/sandeep-alajangi/meshgrad",
-      "status": "pending_hardware_run",
+      "status": "verified_linux_x86_64",
+      "badge_label": "VERIFIED · LINUX X86_64",
       "source_artifact": "meshgrad/benchmarks/results/summary.json",
       "metrics": [
         {
           "id": "ring_allreduce_busbw",
-          "label": "Ring-AllReduce Bus BW",
-          "measured": null,
-          "unit": "GB/s",
-          "analytical_note": "Bandwidth-optimal 2*(N-1)/N * M / T above alpha-beta crossover M*"
+          "label": "Ring / RHD AllReduce Bus BW",
+          "hw_tag": "LINUX X86_64",
+          "measured": "3.52",
+          "unit": "GB/s (N=4)",
+          "analytical_note": "RHD peak 3.52 GB/s (256 KiB), Ring peak 3.05 GB/s (1 MiB) & 1.97x vs Tree at 16 MiB; SHM 3.28 vs TCP 0.32 GB/s (10.3x); MoE All-to-All 5.00 GB/s"
         },
         {
           "id": "rhd_latency_speedup",
           "label": "Rabenseifner RHD Small-Msg",
-          "measured": null,
-          "unit": "x vs Ring",
-          "analytical_note": "Cuts latency hops from 2(N-1) to 2*log2(N) for small gradient buckets"
+          "hw_tag": "LINUX X86_64",
+          "measured": "2.29x",
+          "unit": "vs Ring (N=8)",
+          "analytical_note": "6 RHD steps vs 14 Ring steps on N=8: 4 KiB 99.6->43.4 us (2.29x), 64 KiB 161.6->74.9 us (2.16x); Hockney fit alpha=0.402 us, B=2.07 GB/s"
         },
         {
-          "id": "pipeline_1f1b_bubble",
-          "label": "1F1B Bubble & Act Memory",
-          "measured": null,
-          "unit": "% bubble",
-          "analytical_note": "Exact bubble (P-1)/(M+P-1) with P-bounded activation memory vs GPipe M"
+          "id": "pipeline_1f1b_fsdp",
+          "label": "1F1B Memory & FSDP Overlap",
+          "hw_tag": "LINUX X86_64",
+          "measured": "8.0x",
+          "unit": "act (2.28x FSDP)",
+          "analytical_note": "Real 4-proc PyTorch P=4: 1F1B caps Stage 0 peak acts at 4 vs 32 GPipe (0.00e+00 loss diff, 19.20% bubble at M=16); FSDP prefetch 277.1->121.8 ms (2.28x)"
         },
         {
           "id": "async_ckpt_stall_ms",
           "label": "Async Double-Buf Ckpt Stall",
-          "measured": null,
-          "unit": "ms",
-          "analytical_note": "Pinned host snapshot overlaps NVMe/object serialization to keep ETTR > 97%"
+          "hw_tag": "LINUX X86_64",
+          "measured": "15.49",
+          "unit": "ms (99.7x)",
+          "analytical_note": "64 MiB fsync=true foreground stall 15.49 vs 1,544.72 ms sync (1 MiB 0.23 ms / 160.2x); 100-step ETTR 20.20%->88.79%; CRC32 297.4 MB/s"
         }
       ]
     }

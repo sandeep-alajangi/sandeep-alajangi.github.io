@@ -231,17 +231,199 @@
     updateActive();
   }
 
-  function initCopyCode() {
-    document.querySelectorAll('.copy-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pre = btn.closest('.code-wrap')?.querySelector('pre');
-        if (!pre) return;
-        navigator.clipboard?.writeText(pre.innerText).then(() => {
-          const orig = btn.textContent;
-          btn.textContent = 'COPIED';
-          setTimeout(() => (btn.textContent = orig), 1400);
+  /* ========================================================================
+     Zero-Dependency Editorial Syntax Highlighter & Non-Copied Line Numbers
+     Supports: C++20, C / C ABI, CUDA, Metal, Python, Bash/Shell, JSON, SQL
+     ======================================================================== */
+  const COPY_ICON_SVG =
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5V2.5h-8v8h3"/></svg>';
+  const CHECK_ICON_SVG =
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M3 8.5L6.5 12L13 4.5"/></svg>';
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function detectCodeLang(wrap, codeEl, raw) {
+    const attr = (wrap.getAttribute('data-lang') || '').toLowerCase().trim();
+    if (attr) return attr;
+    const cls = (codeEl.className || '').match(/language-([a-z0-9_+-]+)/i);
+    if (cls) return cls[1].toLowerCase();
+    if (/\b(struct|class|uint64_t|int64_t|std::|alignas|noexcept|__global__)\b/.test(raw)) return 'cpp';
+    if (/^\s*(def |class |import |from |@)/m.test(raw)) return 'python';
+    if (/^\s*(SELECT|WITH|CREATE|INSERT)\b/im.test(raw)) return 'sql';
+    if (/^\s*[\{\[]/.test(raw) && /"\s*:/.test(raw)) return 'json';
+    if (/^\s*(#!\s*\/|cmake |git |gh |python3 |curl |export )/m.test(raw)) return 'bash';
+    return 'text';
+  }
+
+  function highlightLineOrCode(raw, lang) {
+    const l = lang.toLowerCase();
+
+    if (l === 'json') {
+      const re = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+        if (m[1]) {
+          out += m[2]
+            ? `<span class="tok-kw">${escapeHtml(m[1])}</span>${escapeHtml(m[2])}`
+            : `<span class="tok-str">${escapeHtml(m[1])}</span>`;
+        } else if (m[3]) {
+          out += `<span class="tok-prep">${m[3]}</span>`;
+        } else if (m[4]) {
+          out += `<span class="tok-num">${m[4]}</span>`;
+        }
+        last = re.lastIndex;
+      }
+      return out + escapeHtml(raw.slice(last));
+    }
+
+    if (l === 'sql') {
+      const re = /(--[^\n]*)|('(?:''|[^'])*')|\b(SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|GROUP|BY|ORDER|LIMIT|AS|WITH|CREATE|TABLE|INSERT|INTO|VALUES|AND|OR|NOT|IN|IS|NULL|ON|HAVING|DISTINCT|CASE|WHEN|THEN|ELSE|END|UNION|ALL|DESC|ASC|OVER|PARTITION)\b|\b(\d+(?:\.\d+)?)\b|\b([a-zA-Z_]\w*)(?=\s*\()/gi;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
+        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
+        else if (m[3]) out += `<span class="tok-kw">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-num">${escapeHtml(m[4])}</span>`;
+        else if (m[5]) out += `<span class="tok-fn">${escapeHtml(m[5])}</span>`;
+        last = re.lastIndex;
+      }
+      return out + escapeHtml(raw.slice(last));
+    }
+
+    if (l === 'bash' || l === 'sh' || l === 'shell') {
+      const re = /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:[^'])*')|(\$\{[^}]+\}|\$[A-Za-z_]\w*)|(\s--?[a-zA-Z0-9_-]+)|\b(if|then|else|fi|for|do|done|case|esac|export|local|return|echo|mkdir|cd|cmake|ctest|git|gh|python3|pytest|curl|grep|sudo)\b|\b(\d+(?:\.\d+)?)\b/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
+        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
+        else if (m[3]) out += `<span class="tok-type">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-prep">${escapeHtml(m[4])}</span>`;
+        else if (m[5]) out += `<span class="tok-kw">${escapeHtml(m[5])}</span>`;
+        else if (m[6]) out += `<span class="tok-num">${escapeHtml(m[6])}</span>`;
+        last = re.lastIndex;
+      }
+      return out + escapeHtml(raw.slice(last));
+    }
+
+    if (l === 'python' || l === 'py') {
+      const re = /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(@[a-zA-Z_][\w.]*)|\b(def|class|return|import|from|as|if|elif|else|for|while|in|not|and|or|is|None|True|False|with|try|except|finally|raise|yield|lambda|async|await|pass|break|continue|assert|del)\b|\b(int|float|str|bool|list|dict|tuple|set|bytes|Tensor|ndarray|Optional|List|Dict|Tuple)\b|\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b([a-zA-Z_]\w*)(?=\s*\()/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
+        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
+        else if (m[3]) out += `<span class="tok-prep">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
+        else if (m[5]) out += `<span class="tok-type">${escapeHtml(m[5])}</span>`;
+        else if (m[6]) out += `<span class="tok-num">${escapeHtml(m[6])}</span>`;
+        else if (m[7]) out += `<span class="tok-fn">${escapeHtml(m[7])}</span>`;
+        last = re.lastIndex;
+      }
+      return out + escapeHtml(raw.slice(last));
+    }
+
+    if (l === 'cpp' || l === 'c++' || l === 'c++20' || l === 'c' || l === 'c-abi' || l === 'cuda' || l === 'metal') {
+      const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\[\[[^\]]+\]\]|^[ \t]*#[a-zA-Z_]+[^\n]*)|\b(alignas|alignof|auto|bool|break|case|catch|class|const|constexpr|consteval|continue|default|delete|do|else|enum|explicit|extern|false|for|friend|if|inline|mutable|namespace|new|noexcept|nullptr|operator|override|private|protected|public|return|sizeof|static|static_assert|struct|switch|template|this|throw|true|try|typedef|typename|union|using|virtual|void|volatile|while|__global__|__device__|__shared__|__host__|__forceinline__|kernel|device|constant|threadgroup|thread)\b|\b(std::[a-zA-Z_]\w*|u?int(?:8|16|32|64)_t|size_t|ssize_t|ptrdiff_t|float|double|char|short|int|long|half|bfloat16|float2|float4|dim3|[A-Z][A-Za-z0-9_]*)\b|\b(0x[0-9a-fA-F]+[uUlL]*|0b[01]+[uUlL]*|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFuUlL]*)\b|\b([a-zA-Z_]\w*)(?=\s*\()/gm;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = re.exec(raw)) !== null) {
+        if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+        if (m[1]) out += `<span class="tok-com">${escapeHtml(m[1])}</span>`;
+        else if (m[2]) out += `<span class="tok-str">${escapeHtml(m[2])}</span>`;
+        else if (m[3]) out += `<span class="tok-prep">${escapeHtml(m[3])}</span>`;
+        else if (m[4]) out += `<span class="tok-kw">${escapeHtml(m[4])}</span>`;
+        else if (m[5]) out += `<span class="tok-type">${escapeHtml(m[5])}</span>`;
+        else if (m[6]) out += `<span class="tok-num">${escapeHtml(m[6])}</span>`;
+        else if (m[7]) out += `<span class="tok-fn">${escapeHtml(m[7])}</span>`;
+        last = re.lastIndex;
+      }
+      return out + escapeHtml(raw.slice(last));
+    }
+
+    return escapeHtml(raw);
+  }
+
+  function initCodeBlocks() {
+    document.querySelectorAll('.code-wrap').forEach((wrap) => {
+      const codeEl = wrap.querySelector('pre code');
+      if (!codeEl) return;
+
+      // Capture verbatim raw text before rendering line numbers & syntax spans
+      const raw = codeEl.textContent.replace(/\r\n/g, '\n').replace(/\n$/, '');
+      wrap._rawCode = raw;
+
+      const lang = detectCodeLang(wrap, codeEl, raw);
+      const lines = raw.split('\n');
+      const startLine = parseInt(wrap.getAttribute('data-line-start') || '1', 10) || 1;
+
+      codeEl.innerHTML = lines
+        .map((line, idx) => {
+          const highlighted = highlightLineOrCode(line, lang);
+          return `<span class="code-line"><span class="code-ln" aria-hidden="true">${startLine + idx}</span><span class="code-src">${highlighted || ' '}</span></span>`;
+        })
+        .join('');
+
+      const btn = wrap.querySelector('.copy-btn');
+      if (btn) {
+        btn.innerHTML = `${COPY_ICON_SVG}<span>Copy</span>`;
+        btn.addEventListener('click', () => {
+          const textToCopy = wrap._rawCode || raw;
+          const onSuccess = () => {
+            btn.classList.add('copied');
+            btn.innerHTML = `${CHECK_ICON_SVG}<span>Copied</span>`;
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {
+              btn.classList.remove('copied');
+              btn.innerHTML = `${COPY_ICON_SVG}<span>Copy</span>`;
+            }, 1600);
+          };
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(onSuccess).catch(() => {
+              const ta = document.createElement('textarea');
+              ta.value = textToCopy;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand('copy');
+                onSuccess();
+              } catch (_) {}
+              document.body.removeChild(ta);
+            });
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = textToCopy;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand('copy');
+              onSuccess();
+            } catch (_) {}
+            document.body.removeChild(ta);
+          }
         });
-      });
+      }
     });
   }
 
@@ -260,6 +442,30 @@
       manifest = null;
     }
 
+    function resolveStatusBadge(proj, isCompact) {
+      const label = isCompact && proj.compact_badge_label ? proj.compact_badge_label : proj.badge_label;
+      if (label) {
+        const isLinuxOnly = proj.status === 'verified_linux_x86_64';
+        const cls = isLinuxOnly ? 'spec-tag sig-compute' : 'spec-tag sig-ok';
+        const color = isLinuxOnly ? 'var(--sig-compute)' : 'var(--sig-ok)';
+        return { text: label, cls, color };
+      }
+      if (proj.status === 'verified_m5_pro' || proj.status === 'verified') {
+        return { text: 'VERIFIED · APPLE M5 PRO', cls: 'spec-tag sig-ok', color: 'var(--sig-ok)' };
+      }
+      if (proj.status === 'verified_linux_x86_64') {
+        return { text: 'VERIFIED · LINUX X86_64', cls: 'spec-tag sig-compute', color: 'var(--sig-compute)' };
+      }
+      if (proj.status === 'verified_multi_hw') {
+        return { text: 'VERIFIED · M5 PRO + X86_64', cls: 'spec-tag sig-ok', color: 'var(--sig-ok)' };
+      }
+      const anyMeasured = proj.metrics && proj.metrics.some((m) => m.measured !== null && m.measured !== undefined);
+      if (anyMeasured) {
+        return { text: 'VERIFIED', cls: 'spec-tag sig-ok', color: 'var(--sig-ok)' };
+      }
+      return { text: 'PENDING HW RUN', cls: 'spec-tag sig-bw', color: 'var(--sig-bw)' };
+    }
+
     panels.forEach((panel) => {
       const key = panel.getAttribute('data-benchmark-project');
       const proj = manifest?.projects?.[key];
@@ -267,23 +473,18 @@
       const isCompact = panel.classList.contains('sys-bench-mini');
 
       if (!proj) {
-        if (badge) {
-          badge.textContent = 'PENDING HW RUN';
-        }
+        if (badge) badge.textContent = 'PENDING HW RUN';
         return;
       }
 
-      const isMeasured =
-        proj.status === 'verified' ||
-        proj.status === 'verified_m5_pro' ||
-        proj.metrics.some((m) => m.measured !== null);
+      const st = resolveStatusBadge(proj, isCompact);
       if (badge) {
-        badge.textContent = isMeasured ? 'VERIFIED // M5 PRO' : 'PENDING HW RUN';
+        badge.textContent = st.text;
         if (isCompact) {
-          badge.style.color = isMeasured ? 'var(--sig-ok)' : 'var(--sig-bw)';
+          badge.style.color = st.color;
           badge.style.fontWeight = '600';
         } else {
-          badge.className = isMeasured ? 'spec-tag sig-ok' : 'spec-tag sig-bw';
+          badge.className = st.cls;
         }
       }
 
@@ -301,13 +502,20 @@
       } else {
         const grid = panel.querySelector('.bench-grid');
         if (!grid) return;
+        grid.classList.toggle('bench-grid-3', proj.metrics.length === 6);
         grid.innerHTML = proj.metrics
           .map((m) => {
             const hasVal = m.measured !== null && m.measured !== undefined;
             const displayVal = hasVal ? `${m.measured} ${m.unit}` : `PENDING RUN (${m.unit})`;
+            const hwChip = m.hw_tag
+              ? `<span class="bench-hw-chip ${/linux|xeon|x86/i.test(m.hw_tag) ? 'hw-linux' : 'hw-m5'}">${m.hw_tag}</span>`
+              : '';
             return `
               <div class="bench-cell">
-                <div class="bench-label">${m.label}</div>
+                <div class="bench-label-row">
+                  <div class="bench-label">${m.label}</div>
+                  ${hwChip}
+                </div>
                 <div class="bench-val ${hasVal ? 'measured' : ''}">${displayVal}</div>
                 <div class="bench-note">${m.analytical_note}</div>
               </div>
@@ -498,42 +706,51 @@
       }
     });
 
-    // Fallback M5 Pro /inferz telemetry drawer for monograph pages without top live strip
+    // Fallback /inferz telemetry drawer for monograph pages without top live strip
     const fallbackDrawer = document.createElement('div');
     fallbackDrawer.className = 'inferz-drawer';
     fallbackDrawer.id = 'inferz-drawer';
     fallbackDrawer.innerHTML = `
       <div class="inferz-inner">
         <div class="inferz-bar">
-          <span><strong>/INFERZ TELEMETRY WATERFALL</strong> &middot; APPLE M5 PRO VERIFIED SUMMARY.JSON</span>
+          <span><strong>/INFERZ TELEMETRY WATERFALL</strong> &middot; APPLE M5 PRO + LINUX X86_64 VERIFIED SUMMARY.JSON</span>
           <button class="seg-btn" type="button" id="inferz-close">CLOSE [ESC]</button>
         </div>
         <div class="inferz-tracks">
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>INFERCORE // METAL BATCHED INT4</span><span style="color:var(--sig-ok);">139.0 / 49.0 TOK/S</span></div>
+            <div class="inferz-track-head"><span>INFERCORE // M5 PRO METAL INT4</span><span style="color:var(--sig-ok);">139.0 / 49.0 TOK/S</span></div>
             <div class="inferz-wf">
               <div class="inferz-seg" style="width:14%;background:var(--sig-compute);" title="mmap &amp; cmdbuf dispatch"></div>
               <div class="inferz-seg" style="width:62%;background:var(--sig-bw);" title="Qwen2.5-1.5B 7.2ms / 7B 20.4ms TPOT"></div>
-              <div class="inferz-seg" style="width:24%;background:var(--sig-ok);" title="262.3 GB/s FP16 7B (85% peak)"></div>
+              <div class="inferz-seg" style="width:24%;background:var(--sig-ok);" title="262.3 GB/s FP16 7B (96.1% roof)"></div>
             </div>
-            <div class="inferz-sub">1.5B INT4 139.0 tok/s (7.20 ms) / INT8 93.9 (10.65 ms) &middot; 7B FP16 262.3 GB/s (96.1% roof) &middot; 8.90 ms mmap &middot; 2.48 &mu;s Radix</div>
+            <div class="inferz-sub">M5 Pro: 1.5B 139.0 / 7B 49.0 tok/s (262.3 GB/s FP16) &middot; x86_64 ext: 4.09&times; paged serving, 1.97&times; spec decode</div>
           </div>
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>KVMESH // 2-PROC QWEN-1.5B P&rarr;D</span><span style="color:var(--sig-ok);">4.32&times; / 90.7% OVERLAP</span></div>
+            <div class="inferz-track-head"><span>KVMESH // M5 PRO 2-PROC P&rarr;D</span><span style="color:var(--sig-ok);">4.32&times; / 90.7% OVERLAP</span></div>
             <div class="inferz-wf">
               <div class="inferz-seg" style="width:91%;background:var(--sig-compute);" title="28L real prefill overlapped with POSIX SHM 41.95 GB/s"></div>
               <div class="inferz-seg" style="width:9%;background:var(--sig-orange);" title="0.15 ms exposed final layer"></div>
             </div>
-            <div class="inferz-sub">16/16 bit-exact tokens (0.0000 logit diff) &middot; 1.35&times; vs AMX &middot; Sidecar 2,500&times; dedup (1.8 ns SPSC)</div>
+            <div class="inferz-sub">M5 Pro: 16/16 bit-exact, 41.95 GB/s SHM &middot; x86_64 ext: 92.1% RDMA/UCX overlap, 3.88&times; FP8 wire quant</div>
           </div>
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>STREAMLEDGER // 8 GiB + 100M STRESS</span><span style="color:var(--sig-ok);">86.62 GiB/S</span></div>
+            <div class="inferz-track-head"><span>STREAMLEDGER // M5 PRO 8 GiB</span><span style="color:var(--sig-ok);">86.62 GiB/S</span></div>
             <div class="inferz-wf">
               <div class="inferz-seg" style="width:16%;background:var(--sig-bw);" title="100M combiner 183.4 ms (545.3M ev/s)"></div>
               <div class="inferz-seg" style="width:82%;background:var(--sig-ok);" title="8 GiB Arrow mmap 86.62 GiB/s &amp; fused 39.94 GiB/s"></div>
               <div class="inferz-seg" style="width:2%;background:var(--sig-orange);" title="+79.1 MiB phys RAM"></div>
             </div>
-            <div class="inferz-sub">545.3M ev/s combiner (183.4 ms, 28.0&times;) &middot; 39.94 GiB/s fused (+79 MiB RAM) &middot; 402.6 steps/s MPS</div>
+            <div class="inferz-sub">M5 Pro: 545.3M ev/s combiner, 73.69 GB/s fusion &middot; x86_64 ext: 7,737 IOPS io_uring, 10.55&times; Parquet, 13.3 ms SQL</div>
+          </div>
+          <div class="inferz-track">
+            <div class="inferz-track-head"><span>MESHGRAD // LINUX X86_64 XEON</span><span style="color:var(--sig-compute);">3.52 GB/S &middot; 99.7&times; CKPT</span></div>
+            <div class="inferz-wf">
+              <div class="inferz-seg" style="width:38%;background:var(--sig-compute);" title="N=4 RHD 3.52 GB/s, SHM 10.3x TCP, MoE 5.00 GB/s"></div>
+              <div class="inferz-seg" style="width:44%;background:var(--sig-ok);" title="1F1B 8x act reduction + 2.28x FSDP prefetch overlap"></div>
+              <div class="inferz-seg" style="width:18%;background:var(--sig-orange);" title="64 MiB async ckpt 15.49 vs 1,544.72 ms"></div>
+            </div>
+            <div class="inferz-sub">x86_64 Xeon: N=8 RHD 2.29&times; (43.4 &mu;s) &middot; 1F1B 8&times; act mem (0.00 diff) &middot; 15.49 ms async ckpt (ETTR 88.8%)</div>
           </div>
         </div>
       </div>
@@ -767,7 +984,7 @@
     initSfoClock();
     initReadingProgress();
     initTOC();
-    initCopyCode();
+    initCodeBlocks();
     initBenchmarks();
     initKaTeX();
     initCommandPalette();

@@ -7,7 +7,7 @@
   <meta name="description" content="Systems monograph on streamledger: zero-copy Apache Arrow C Data Interface ABI, deterministic warm-start async prefetch, SHA-256 verified DAG operator fusion, and 1,000x iterator-init deduplicated Merkle lineage." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="../assets/css/main.css" />
 </head>
@@ -64,13 +64,13 @@
         <p>
           When a training run crawls at 31% accelerator utilization, the instinct is to profile CUDA or XLA kernels. In practice, the accelerator is often idling at 0% waiting on host code: Python <code>pickle.loads()</code> copying multimodal batches four times across RAM, unfused operator queues pinning 50 GiB per host, or per-batch lineage RPCs saturating collectors at 600K QPS. By Amdahl's Law, any exposed host stall $t_{\text{in}} - t_{\text{overlap}}$ directly taxes every accelerator step:
         </p>
-        <div class="math-block" data-eq="1">
-          $$U_{\text{eff}} = \frac{t_{\text{step}}}{t_{\text{step}} + \max\!\big(0,\; t_{\text{in}} - t_{\text{overlap}}\big)}$$
-        </div>
         <aside class="sidenote">
           <strong>Production Scale Context</strong>
           In large-scale GenAI training and open-source TensorFlow <code>tf.data</code> pipelines, three host bottlenecks routinely drop utilization toward 30%&ndash;40%: Python pickle serialization copies, unfused parallel operator buffers burning ~50 GB Host RAM, and lazy first-batch cold starts.
         </aside>
+        <div class="math-block" data-eq="1">
+          $$U_{\text{eff}} = \frac{t_{\text{step}}}{t_{\text{step}} + \max\!\big(0,\; t_{\text{in}} - t_{\text{overlap}}\big)}$$
+        </div>
         <p>
           <a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener"><code>streamledger</code></a> implements a clean-room C++20 and Python multimodal data engine and provenance ledger addressing all four layers of the data plane: zero-copy Apache Arrow C Data Interface transport (<code>include/streamledger/arrow_c_abi.h</code>), deterministic warm-start prefetch (<code>include/streamledger/prefetch_engine.hpp</code>), SHA-256 verified DAG operator fusion, 1,000&times; iterator-init deduplicated Merkle lineage with a 3-phase combiner, and automated GPU/MPS stall attribution.
         </p>
@@ -83,23 +83,30 @@
           <code>streamledger</code> eliminates every byte copy across the C++20&harr;Python boundary using the <strong>Apache Arrow C Data Interface</strong>—an ABI-stable pair of C structs (<code>ArrowSchema</code> at 72 bytes and <code>ArrowArray</code> at 80 bytes) carrying raw pointers to 64-byte-aligned C++ arena slabs alongside an atomic <code>release()</code> destructor callback.
         </p>
 
-        <div class="code-wrap">
+        <div class="code-wrap" data-lang="c">
           <div class="code-header">
-            <span>Zero-Copy Arrow C Data Interface (80 B ArrowArray) &mdash; <a href="https://github.com/sandeep-alajangi/streamledger/blob/main/include/streamledger/arrow_c_abi.h#L19-L48" target="_blank" rel="noopener" style="color:inherit;">include/streamledger/arrow_c_abi.h#L19-L48</a></span>
-            <button class="copy-btn" type="button">Copy</button>
+            <div class="code-header-left">
+              <span class="code-lang">C ABI</span>
+              <span class="code-title">Zero-Copy Arrow C Data Interface (80 B ArrowArray)</span>
+            </div>
+            <div class="code-header-right">
+              <a class="code-source" href="https://github.com/sandeep-alajangi/streamledger/blob/main/include/streamledger/arrow_c_abi.h#L19-L48" target="_blank" rel="noopener"><span>arrow_c_abi.h:19&ndash;48</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
           </div>
-          <pre><code>// ABI-stable 80-byte ArrowArray descriptor (10 x 8B fields); paired with 72-byte ArrowSchema.
+          <pre><code class="language-c">// ABI-stable 80-byte ArrowArray descriptor (10 x 8B fields);
+// paired with 72-byte ArrowSchema for zero-copy C++20 <-> Python handoff.
 struct ArrowArray {
   int64_t length;
   int64_t null_count;
   int64_t offset;
-  int64_t n_buffers;           // [validity_bitmap_ptr, payload_base_ptr]
+  int64_t n_buffers;          // [validity_bitmap_ptr, payload_base_ptr]
   int64_t n_children;
-  const void** buffers;        // Exact 64B-aligned C++20 slab address (0 bytes copied)
+  const void** buffers;       // 64B-aligned C++20 slab addr (0 B copied)
   struct ArrowArray** children;
   struct ArrowArray* dictionary;
-  void (*release)(struct ArrowArray*); // Decrements C++20 atomic refcount -> recycles slab
-  void* private_data;          // Opaque producer-specific ArenaLease* control block
+  void (*release)(struct ArrowArray*); // Atomic refcount dec -> recycle
+  void* private_data;         // Opaque producer ArenaLease* control block
 };</code></pre>
         </div>
 
@@ -213,18 +220,18 @@ struct ArrowArray {
             <span>HAND-TRACED TINY EXAMPLE // 1,000 WORKERS &times; 1 SHARD (100K RECORDS)</span>
             <span>ZERO-COPY PTR + 1,000&times; DEDUP</span>
           </div>
-          <pre class="worked-body">Setup: 1,000 distributed training workers reading 1 immutable shard (100,000 records, 100 batches/worker).
+          <pre class="worked-body">Setup: 1,000 training workers reading 1 shard (100K records, 100 batches/worker).
 
 Data Path &mdash; Zero-Copy Virtual Address Handoff:
-  C++20 ShardReader mmap()s shard slab at virtual address : 0x7f80_0000 (64B aligned)
-  Export struct ArrowArray (80 B) + ArrowSchema (72 B)    : buffers[1] = 0x7f80_0000
-  Python torch.from_numpy(pa_arr.to_numpy(zero_copy=True)): tensor.data_ptr() == 0x7f80_0000
-  Heap copies executed: 0  (measured 86.62 GiB/s across 8.0 GiB out-of-core corpus on M5 Pro)
+  C++20 ShardReader mmap() slab addr : 0x7f80_0000 (64 B aligned)
+  Export ArrowArray (80 B) + Schema  : buffers[1] = 0x7f80_0000
+  PyTorch zero-copy numpy bridge     : tensor.data_ptr() == 0x7f80_0000
+  Heap copies executed: 0  (86.62 GiB/s across 8.0 GiB corpus on Apple M5 Pro)
 
 Control Path &mdash; Lineage Telemetry Collapse:
-  Naive per-batch RPC logging : 1,000 workers &times; 1,000 batch events  = 1,000,000 RPCs -&gt; collector overload
-  Iterator-init registration  : 1 manifest per (job_id, shard_uri)  = 1,000 RPCs (exact 1,000&times; reduction)
-  3-Phase local pre-dedup     : 100M raw events -&gt; 100K unique edges in 183.4 ms (545.3M ev/s, 28.0&times;)</pre>
+  Naive per-batch RPCs     : 1,000 w &times; 1,000 batches = 1,000,000 RPCs (overload)
+  Iterator-init manifest   : 1 per (job_id, shard)   = 1,000 RPCs (1,000&times; cut)
+  3-Phase local pre-dedup  : 100M -&gt; 100K edges in 183.4 ms (545.3M ev/s, 28&times;)</pre>
           <div class="worked-note">
             <strong>What physically breaks if you remove zero-copy ABI or iterator-init dedup:</strong> Removing Arrow C ABI forces 3 full host memory copies per batch under the Python GIL; removing iterator-init dedup blasts lineage collectors with 1,000&times; redundant per-batch RPCs and blows combiner jobs from minutes to a 24-hour global shuffle.
           </div>
@@ -275,11 +282,18 @@ Control Path &mdash; Lineage Telemetry Collapse:
           <div class="viz-footnote" id="ml-footnote"></div>
         </div>
 
+        <div class="callout callout-emerald">
+          <div class="callout-title">Roadmap Extensions Verified on Linux 6.18 x86_64 &middot; 4-Core Intel Xeon</div>
+          <p>
+            Three storage and provenance extensions were shipped and verified under ASan, TSan, Release, and <code>pytest</code> (6/6 C++ + 15/15 Python tests): <strong>Apache Parquet Zero-Copy Adapter</strong> (<code>parquet_adapter.py</code>) proving exact pointer identity across PyArrow, Arrow C ABI, NumPy, and PyTorch at <strong>10.55&times;</strong> speedup over naive copy (<code>369.2 vs 3,895.0 ms</code> on 64 MiB); <strong>Linux <code>io_uring</code> Async <code>O_DIRECT</code> Backend</strong> (<code>io_uring_reader.{hpp,cpp}</code>, <code>QD=32</code>) delivering <strong>7,737 IOPS</strong> (<strong>5.65&times;</strong> vs <code>pread</code>) on 4 KiB random reads and <strong>308.7 MB/s</strong> (<strong>4.55&times;</strong> vs <code>pread</code>) on 64 KiB chunks with <strong>32.0&times;</strong> syscall reduction; and <strong>DuckDB SQL Lineage Bindings</strong> (<code>lineage_sql.py</code>) auditing 100 runs / 6,400 Merkle proofs with live <code>sl_verify_merkle_proof</code> UDFs in <strong>13.3 ms</strong> per blast-radius query (<strong>481.6 ms</strong> full cryptographic SQL audit, exact single-bit tamper detection).
+          </p>
+        </div>
+
         <div class="bench-panel" data-benchmark-project="streamledger">
           <div class="bench-head">
             <div>
               <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>streamledger</code></strong>
-              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>streamledger/benchmarks/results/summary.json</code></div>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>summary.json</code> + <code>scale_stress_100m.json</code> (M5 Pro) &middot; <code>extensions_x86_64.json</code> (Linux Xeon)</div>
             </div>
             <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
           </div>
