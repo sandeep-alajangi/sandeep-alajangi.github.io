@@ -154,17 +154,69 @@
     });
   }
 
+  /* Shared Active-State Helper for Standardized .viz-presets Bars */
+  window.VizPresetUI = {
+    setActive(root, selector, activeBtn) {
+      if (!root) return;
+      root.querySelectorAll(selector).forEach((b) => {
+        const isAct = b === activeBtn;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-pressed', String(isAct));
+      });
+    },
+    clear(root, selector) {
+      if (!root) return;
+      root.querySelectorAll(selector).forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
+    },
+  };
+
+  function copyTextToClipboard(text, onDone) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onDone).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          onDone();
+        } catch (_) {}
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        onDone();
+      } catch (_) {}
+      document.body.removeChild(ta);
+    }
+  }
+
   function initReadingProgress() {
     const bar = document.getElementById('reading-progress');
     const pctEl = document.getElementById('toc-pct');
-    if (!bar && !pctEl) return;
+    const mobPctEl = document.getElementById('toc-mobile-pct');
+    if (!bar && !pctEl && !mobPctEl) return;
 
     const update = () => {
       const doc = document.documentElement;
       const maxScroll = doc.scrollHeight - doc.clientHeight;
       const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0;
+      const pctStr = Math.round(pct) + '%';
       if (bar) bar.style.width = pct.toFixed(2) + '%';
-      if (pctEl) pctEl.textContent = Math.round(pct) + '%';
+      if (pctEl) pctEl.textContent = pctStr;
+      if (mobPctEl) mobPctEl.textContent = pctStr;
     };
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
@@ -173,18 +225,26 @@
 
   function initTOC() {
     const tocList = document.getElementById('toc-list');
+    const mobDetails = document.getElementById('toc-mobile');
+    const mobList = document.getElementById('toc-mobile-list');
+    const mobMeta = document.getElementById('toc-mobile-meta');
     const body = document.querySelector('.monograph-stream') || document.querySelector('.essay-body');
-    if (!tocList || !body) return;
+    if (!body) return;
 
-    // Exclude .viz-title headings inside interactive instruments so left INDEX stays clean
+    // Exclude .viz-title headings inside interactive instruments so TOC stays clean
     const headings = Array.from(body.querySelectorAll('h2, h3:not(.viz-title)'));
     if (!headings.length) return;
 
-    tocList.innerHTML = '';
-    const linkMap = new Map();
+    if (tocList) tocList.innerHTML = '';
+    if (mobList) mobList.innerHTML = '';
+
+    const desktopLinkMap = new Map();
+    const mobileLinkMap = new Map();
+    const labelMap = new Map();
     let secNum = 0;
 
     headings.forEach((h, idx) => {
+      const rawTitle = h.textContent.replace(/^\d+\.\s*/, '').trim();
       if (!h.id) {
         h.id =
           'sec-' +
@@ -195,35 +255,109 @@
           '-' +
           idx;
       }
-      const li = document.createElement('li');
-      const a = document.createElement('a');
-      a.href = '#' + h.id;
-      if (h.tagName === 'H2') {
+
+      const isH2 = h.tagName === 'H2';
+      let secCode = '';
+      if (isH2) {
         secNum++;
-        const raw = h.textContent.replace(/^\d+\.\s*/, '').trim();
-        a.textContent = `§ ${String(secNum).padStart(2, '0')} ${raw}`;
+        secCode = `§ ${String(secNum).padStart(2, '0')}`;
+        labelMap.set(h.id, `${secCode} ${rawTitle}`);
+
+        // Mount hoverable § section copy-link anchor on monograph H2 headings
+        if (!h.querySelector('.sec-anchor')) {
+          const anchor = document.createElement('a');
+          anchor.className = 'sec-anchor';
+          anchor.href = '#' + h.id;
+          anchor.setAttribute('aria-label', 'Copy link to section');
+          anchor.textContent = '§';
+          anchor.addEventListener('click', (e) => {
+            e.preventDefault();
+            try {
+              history.replaceState(null, '', '#' + h.id);
+            } catch (_) {
+              window.location.hash = h.id;
+            }
+            const shareUrl =
+              window.location.origin && window.location.origin !== 'null'
+                ? `${window.location.origin}${window.location.pathname}#${h.id}`
+                : window.location.href;
+            copyTextToClipboard(shareUrl, () => {
+              anchor.classList.add('copied');
+              let tip = h.querySelector('.sec-copied-tip');
+              if (!tip) {
+                tip = document.createElement('span');
+                tip.className = 'sec-copied-tip';
+                tip.textContent = 'Copied';
+                h.appendChild(tip);
+              }
+              clearTimeout(anchor._copyTimer);
+              anchor._copyTimer = setTimeout(() => {
+                anchor.classList.remove('copied');
+                if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+              }, 1200);
+            });
+          });
+          h.appendChild(anchor);
+        }
       } else {
-        li.className = 'toc-sub';
-        a.textContent = h.textContent.trim();
+        labelMap.set(h.id, rawTitle);
       }
-      li.appendChild(a);
-      tocList.appendChild(li);
-      linkMap.set(h.id, a);
+
+      function buildItem(targetList, map, closeOnTap) {
+        if (!targetList) return;
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = '#' + h.id;
+        if (isH2) {
+          const numSpan = document.createElement('span');
+          numSpan.className = 'toc-sec-num';
+          numSpan.textContent = secCode;
+          const txtSpan = document.createElement('span');
+          txtSpan.textContent = rawTitle;
+          a.appendChild(numSpan);
+          a.appendChild(txtSpan);
+        } else {
+          li.className = 'toc-sub';
+          a.textContent = rawTitle;
+        }
+        if (closeOnTap && mobDetails) {
+          a.addEventListener('click', () => {
+            mobDetails.open = false;
+          });
+        }
+        li.appendChild(a);
+        targetList.appendChild(li);
+        map.set(h.id, a);
+      }
+
+      buildItem(tocList, desktopLinkMap, false);
+      buildItem(mobList, mobileLinkMap, true);
     });
 
-    // Deterministic scrollspy: highlight the last heading with rect.top <= 130 (default headings[0])
+    const defaultCountLabel = `· ${secNum} sections`;
+    if (mobMeta) mobMeta.textContent = defaultCountLabel;
+
+    // Deterministic scrollspy: highlight the last heading with rect.top <= 140 (default headings[0])
     function updateActive() {
       let current = headings[0];
+      let scrolledPastFirst = false;
       for (let i = 0; i < headings.length; i++) {
-        if (headings[i].getBoundingClientRect().top <= 130) {
+        if (headings[i].getBoundingClientRect().top <= 140) {
           current = headings[i];
+          if (i > 0 || window.scrollY > 260) scrolledPastFirst = true;
         } else {
           break;
         }
       }
-      linkMap.forEach((el) => el.classList.remove('active'));
-      const activeLink = linkMap.get(current.id);
-      if (activeLink) activeLink.classList.add('active');
+      desktopLinkMap.forEach((el) => el.classList.remove('active'));
+      mobileLinkMap.forEach((el) => el.classList.remove('active'));
+      const dActive = desktopLinkMap.get(current.id);
+      if (dActive) dActive.classList.add('active');
+      const mActive = mobileLinkMap.get(current.id);
+      if (mActive) mActive.classList.add('active');
+      if (mobMeta) {
+        mobMeta.textContent = scrolledPastFirst ? `· ${labelMap.get(current.id) || ''}` : defaultCountLabel;
+      }
     }
 
     window.addEventListener('scroll', updateActive, { passive: true });
@@ -466,14 +600,63 @@
       return { text: 'PENDING HW RUN', cls: 'spec-tag sig-bw', color: 'var(--sig-bw)' };
     }
 
+    const PILL_LABELS = {
+      qwen15b_batched_metal: { unit: 'tok/s', desc: '1.5B INT4' },
+      qwen7b_batched_metal: { unit: 'tok/s', desc: '7B INT4' },
+      paged_kv_waste: { unit: '', desc: 'KV waste' },
+      e2e_2proc_disagg: { unit: '', desc: 'P→D' },
+      shm_zero_copy_gbps: { unit: 'GB/s', desc: 'SHM' },
+      sidecar_dedup_ratio: { unit: '', desc: 'dedup' },
+      out_of_core_8gib_mmap: { unit: 'GiB/s', desc: 'Arrow' },
+      combiner_100m_stress: { unit: 'ev/s', desc: 'combiner' },
+      dag_fusion_gbps: { unit: 'GB/s', desc: 'fusion' },
+      ring_allreduce_busbw: { unit: 'GB/s', desc: 'Ring N=4' },
+      rhd_latency_speedup: { unit: '', desc: 'RHD N=8' },
+      pipeline_1f1b_fsdp: { unit: '', desc: '1F1B mem' },
+      async_ckpt_stall_ms: { unit: 'ms', desc: 'ckpt' },
+    };
+
     panels.forEach((panel) => {
       const key = panel.getAttribute('data-benchmark-project');
       const proj = manifest?.projects?.[key];
       const badge = panel.querySelector('[data-bench-status]');
+      const isPills = panel.classList.contains('metric-pills');
       const isCompact = panel.classList.contains('sys-bench-mini');
 
       if (!proj) {
         if (badge) badge.textContent = 'PENDING HW RUN';
+        return;
+      }
+
+      if (isPills) {
+        const pills = proj.metrics.slice(0, 3).map((m) => {
+          const spec = PILL_LABELS[m.id];
+          const valRaw = String(m.measured || '').replace(/x$/i, '×');
+          const valPart = spec
+            ? spec.unit
+              ? `${valRaw} ${spec.unit}`
+              : valRaw
+            : `${valRaw} ${m.unit || ''}`.trim();
+          const descPart = spec ? spec.desc : m.label;
+          return `<span class="metric-pill" title="${escapeHtml(m.analytical_note || '')}"><span class="mp-v">${escapeHtml(valPart)}</span><span class="mp-dot">·</span><span>${escapeHtml(descPart)}</span></span>`;
+        });
+        panel.innerHTML = pills.join('');
+
+        // Mount hardware provenance once in the card footer, right-aligned
+        const card = panel.closest('.cell');
+        const foot = card && card.querySelector('.cell-foot');
+        if (foot && !foot.querySelector('.hw-prov')) {
+          const isLinuxOnly = proj.status === 'verified_linux_x86_64';
+          const hwLabel = isLinuxOnly ? 'X86_64' : 'M5 Pro';
+          const hwTitle = isLinuxOnly
+            ? 'Verified on Linux x86_64 Intel Xeon'
+            : 'Verified on Apple M5 Pro (+ Linux x86_64 extensions in monograph)';
+          const prov = document.createElement('span');
+          prov.className = 'hw-prov';
+          prov.title = hwTitle;
+          prov.innerHTML = `<span class="hw-dot ${isLinuxOnly ? 'hw-linux' : ''}" aria-hidden="true"></span>${hwLabel}`;
+          foot.appendChild(prov);
+        }
         return;
       }
 
@@ -541,15 +724,15 @@
   }
 
   function initLiveTelemetry() {
-    const strip = document.getElementById('live-telemetry-strip');
-    if (!strip) return;
+    const toggleBtn = document.getElementById('tel-drawer-toggle');
+    const drawer = document.getElementById('tel-waterfall-drawer');
+    if (!toggleBtn || !drawer) return;
 
     const gpuEl = document.getElementById('tel-gpu');
     const navEl = document.getElementById('tel-nav');
     const frameEl = document.getElementById('tel-frame');
     const sparkEl = document.getElementById('tel-spark');
-    const toggleBtn = document.getElementById('tel-drawer-toggle');
-    const drawer = document.getElementById('tel-waterfall-drawer');
+    const closeBtn = document.getElementById('tel-wf-close');
     const envEl = document.getElementById('tel-wf-env');
     const barEl = document.getElementById('tel-wf-bar');
     const gridEl = document.getElementById('tel-wf-grid');
@@ -599,7 +782,7 @@
       const xferKB = nav && nav.transferSize ? (nav.transferSize / 1024).toFixed(1) : 'cache';
 
       if (navEl) {
-        navEl.textContent = `TTFB ${ttfb.toFixed(1)}ms · DOM ${Math.round(dom)}ms`;
+        navEl.textContent = `TTFB ${ttfb.toFixed(1)}ms`;
       }
       if (envEl) {
         const dpr = (window.devicePixelRatio || 1).toFixed(1);
@@ -633,56 +816,61 @@
     renderNavTiming();
     window.addEventListener('load', () => setTimeout(renderNavTiming, 60));
 
-    // 3. Toggle expandable live waterfall drawer
-    if (toggleBtn && drawer) {
-      toggleBtn.addEventListener('click', () => {
-        const open = drawer.hidden;
-        drawer.hidden = !open;
-        toggleBtn.setAttribute('aria-expanded', String(open));
-        if (gpuEl) gpuEl.textContent = `${siliconLabel} ${open ? '▴' : '▾'}`;
-        if (open) renderNavTiming();
-      });
+    // 3. Toggle bottom live waterfall drawer
+    function setOpen(open) {
+      drawer.hidden = !open;
+      toggleBtn.setAttribute('aria-expanded', String(open));
+      if (gpuEl) gpuEl.textContent = `${siliconLabel} ${open ? '▴' : '▾'}`;
+      if (open) renderNavTiming();
     }
 
-    // 4. Calm rolling 48-sample rAF frame-pacing sparkline (auto-pauses when hidden)
-    const deltas = [];
-    let lastTs = performance.now();
-    let frameCount = 0;
+    toggleBtn.addEventListener('click', () => setOpen(drawer.hidden));
+    if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !drawer.hidden) setOpen(false);
+    });
 
-    function drawSparkline() {
-      if (!sparkEl || deltas.length < 4) return;
-      const w = 52;
-      const h = 12;
-      const maxMs = Math.max(25, ...deltas);
-      const pts = deltas
-        .map((d, i) => {
-          const x = ((i / Math.max(1, deltas.length - 1)) * w).toFixed(1);
-          const y = (h - 1 - Math.min(1, d / maxMs) * (h - 2)).toFixed(1);
-          return `${x},${y}`;
-        })
-        .join(' ');
-      sparkEl.innerHTML = `<polyline fill="none" stroke="var(--sig-orange)" stroke-width="1.25" points="${pts}" />`;
-    }
+    // 4. Rolling frame-pacing sparkline only when sparkline element exists
+    if (sparkEl || frameEl) {
+      const deltas = [];
+      let lastTs = performance.now();
+      let frameCount = 0;
 
-    function tick(now) {
-      if (!document.hidden) {
-        const dt = now - lastTs;
-        if (dt > 1 && dt < 200) {
-          deltas.push(dt);
-          if (deltas.length > 48) deltas.shift();
-          frameCount++;
-          if (frameCount % 15 === 0 && deltas.length >= 8) {
-            const sorted = [...deltas].sort((a, b) => a - b);
-            const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
-            if (frameEl) frameEl.textContent = `FRAME P99 ${p99.toFixed(1)}ms`;
-            drawSparkline();
+      function drawSparkline() {
+        if (!sparkEl || deltas.length < 4) return;
+        const w = 52;
+        const h = 12;
+        const maxMs = Math.max(25, ...deltas);
+        const pts = deltas
+          .map((d, i) => {
+            const x = ((i / Math.max(1, deltas.length - 1)) * w).toFixed(1);
+            const y = (h - 1 - Math.min(1, d / maxMs) * (h - 2)).toFixed(1);
+            return `${x},${y}`;
+          })
+          .join(' ');
+        sparkEl.innerHTML = `<polyline fill="none" stroke="var(--sig-orange)" stroke-width="1.25" points="${pts}" />`;
+      }
+
+      function tick(now) {
+        if (!document.hidden) {
+          const dt = now - lastTs;
+          if (dt > 1 && dt < 200) {
+            deltas.push(dt);
+            if (deltas.length > 48) deltas.shift();
+            frameCount++;
+            if (frameCount % 15 === 0 && deltas.length >= 8) {
+              const sorted = [...deltas].sort((a, b) => a - b);
+              const p99 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))];
+              if (frameEl) frameEl.textContent = `FRAME P99 ${p99.toFixed(1)}ms`;
+              drawSparkline();
+            }
           }
         }
+        lastTs = now;
+        requestAnimationFrame(tick);
       }
-      lastTs = now;
       requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
   }
 
   /* ========================================================================
@@ -760,7 +948,6 @@
     function toggleInferz() {
       const liveBtn = document.getElementById('tel-drawer-toggle');
       if (liveBtn) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         liveBtn.click();
       } else {
         fallbackDrawer.classList.toggle('open');
@@ -778,10 +965,10 @@
       { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/kvmesh', sub: 'SERVING FABRIC ↗', kw: 'repo github kvmesh', run: () => window.open('https://github.com/sandeep-alajangi/kvmesh', '_blank', 'noopener') },
       { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/streamledger', sub: 'DATA & LINEAGE ↗', kw: 'repo github streamledger', run: () => window.open('https://github.com/sandeep-alajangi/streamledger', '_blank', 'noopener') },
       { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/meshgrad', sub: 'COLLECTIVES & 3D ↗', kw: 'repo github meshgrad', run: () => window.open('https://github.com/sandeep-alajangi/meshgrad', '_blank', 'noopener') },
-      { group: 'SECTIONS', title: 'Index & Orthographic CAD Schematic', sub: 'HOME', kw: 'home index top schematic', run: () => (window.location.href = `${base}index.html`) },
-      { group: 'SECTIONS', title: '02 // Clean-Room C++20 Systems', sub: 'M5 PRO BENCHMARKS', kw: 'systems repos benchmarks', run: () => (window.location.href = `${base}index.html#systems`) },
-      { group: 'SECTIONS', title: '03 // Production Record & Credentials', sub: 'GOOGLE · ALPHAGREP · DIRECTI', kw: 'experience resume google alphagrep directi goldman bit mesra icpc', run: () => (window.location.href = `${base}index.html#record`) },
-      { group: 'SECTIONS', title: '04 // Off the Clock', sub: 'CRICKET · SOCCER · BADMINTON', kw: 'personal off clock cricket soccer badminton mentorship', run: () => (window.location.href = `${base}index.html#off-the-clock`) },
+      { group: 'SECTIONS', title: 'Home & Datapath Schematic', sub: 'TOP', kw: 'home index top schematic', run: () => (window.location.href = `${base}index.html`) },
+      { group: 'SECTIONS', title: '01 // Work: Monographs & C++20 Systems', sub: '5 MONOGRAPHS · 4 REPOS', kw: 'work systems monographs repos benchmarks', run: () => (window.location.href = `${base}index.html#work`) },
+      { group: 'SECTIONS', title: '02 // Record & Credentials', sub: 'GOOGLE · ALPHAGREP · DIRECTI', kw: 'experience resume google alphagrep directi goldman bit mesra icpc', run: () => (window.location.href = `${base}index.html#record`) },
+      { group: 'SECTIONS', title: '03 // Off the Clock', sub: 'CRICKET · SOCCER · BADMINTON', kw: 'personal off clock cricket soccer badminton mentorship', run: () => (window.location.href = `${base}index.html#off-the-clock`) },
       {
         group: 'ACTIONS',
         title: 'Run 200ms Silicon Roofline Probe',
@@ -798,8 +985,8 @@
       },
       {
         group: 'ACTIONS',
-        title: 'Toggle Live /inferz Waterfall',
-        sub: 'LIVE PROFILER',
+        title: 'Open /inferz Live Profiler',
+        sub: 'WATERFALL DRAWER',
         kw: 'inferz waterfall profiler telemetry trace perfetto',
         run: () => toggleInferz(),
       },

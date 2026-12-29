@@ -126,7 +126,35 @@
       footEl.innerHTML = `<strong>Eliminating Host Serialization Stalls:</strong> Passing a ${batchMiB} MiB multimodal batch through Python pickle IPC consumes ~${pickleCopyMs.toFixed(0)} ms of CPU serialization and 4&times; Host RAM. Using the Arrow C Data Interface (<code>include/streamledger/arrow_c_abi.h</code>), C++20 transfers buffer ownership in ~${(arrowHandoffMs * 1000).toFixed(0)} &mu;s independent of payload size.`;
     }
 
-    [payloadSlider, workersSlider, queueSlider].forEach((el) => el.addEventListener('input', render));
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-az-preset]');
+    }
+
+    const AZ_PRESETS = {
+      baseline:   { payload: 64,  workers: 8,  queue: 4 },
+      small_io:   { payload: 16,  workers: 4,  queue: 2 },
+      multimodal: { payload: 256, workers: 16, queue: 8 },
+      single_q:   { payload: 128, workers: 2,  queue: 2 },
+    };
+
+    root.querySelectorAll('[data-az-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = AZ_PRESETS[btn.getAttribute('data-az-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-az-preset]', btn);
+        payloadSlider.value = String(p.payload);
+        workersSlider.value = String(p.workers);
+        queueSlider.value = String(p.queue);
+        render();
+      });
+    });
+
+    [payloadSlider, workersSlider, queueSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        render();
+      })
+    );
     render();
   }
 
@@ -287,7 +315,36 @@
       footEl.innerHTML = `<strong>Why <code>parallel_map_fusion</code> Reclaims ~50 GB Host RAM:</strong> Each unfused <code>parallel_map</code> spawns an independent threadpool and materializes a bounded queue of decoded tensors in Host RAM. Fusing adjacent stages runs <code>decode &rarr; normalize &rarr; augment</code> in CPU L2/L3 cache inside one worker pass while SHA-256 verification enforces bit-exact output equivalence.`;
     }
 
-    [cbMap, cbParallel, cbFilter, cbBatch].forEach((el) => el.addEventListener('change', render));
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-df-preset]');
+    }
+
+    const DF_PRESETS = {
+      baseline:     { map: true,  parallel: true,  filter: true,  batch: true  },
+      unfused:      { map: false, parallel: false, filter: false, batch: false },
+      map_only:     { map: true,  parallel: true,  filter: false, batch: false },
+      filter_early: { map: false, parallel: false, filter: true,  batch: true  },
+    };
+
+    root.querySelectorAll('[data-df-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = DF_PRESETS[btn.getAttribute('data-df-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-df-preset]', btn);
+        cbMap.checked = p.map;
+        cbParallel.checked = p.parallel;
+        cbFilter.checked = p.filter;
+        cbBatch.checked = p.batch;
+        render();
+      });
+    });
+
+    [cbMap, cbParallel, cbFilter, cbBatch].forEach((el) =>
+      el.addEventListener('change', () => {
+        clearPreset();
+        render();
+      })
+    );
     render();
   }
 
@@ -553,8 +610,39 @@
         : `<strong>Cryptographic Dataset Provenance:</strong> Each checkpoint persists one 32-byte Merkle root. Proving shard <code>S${inspectedShard}</code> belonged to an immutable dataset snapshot requires only the 3 highlighted blueprint-cobalt sibling hashes—<em>O</em>(log <em>N</em>) storage and verification.`;
     }
 
-    [workersSlider, rpsSlider, shardRecsSlider].forEach((el) => el.addEventListener('input', render));
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-ml-preset]');
+    }
+
+    const ML_PRESETS = {
+      baseline:   { workers: 512,  rps: 800,  recs: 1000, tamper: [] },
+      fleet_2k:   { workers: 2048, rps: 1600, recs: 2000, tamper: [] },
+      tamper_s2:  { workers: 512,  rps: 800,  recs: 1000, tamper: [2] },
+      fine_shard: { workers: 1024, rps: 1200, recs: 250,  tamper: [] },
+    };
+
+    root.querySelectorAll('[data-ml-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = ML_PRESETS[btn.getAttribute('data-ml-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-ml-preset]', btn);
+        workersSlider.value = String(p.workers);
+        rpsSlider.value = String(p.rps);
+        shardRecsSlider.value = String(p.recs);
+        tampered.clear();
+        p.tamper.forEach((idx) => tampered.add(idx));
+        render();
+      });
+    });
+
+    [workersSlider, rpsSlider, shardRecsSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        render();
+      })
+    );
     document.getElementById('ml-reset-tamper').addEventListener('click', () => {
+      clearPreset();
       tampered.clear();
       render();
     });

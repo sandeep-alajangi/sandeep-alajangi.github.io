@@ -261,8 +261,36 @@
         : `<strong>Pipeline Equilibrium:</strong> Because <em>T</em><sub>xfer,&ell;</sub> (${tXferLayerMs.toFixed(2)} ms) &le; <em>T</em><sub>comp,&ell;</sub> (${tCompLayerMs.toFixed(2)} ms), layers 0&hellip;${L - 2} transfer underneath Prefill compute, leaving visible idle DMA gaps on fast links and exposing only the final layer (${exposedXferMs.toFixed(2)} ms) before Decode begins.`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-pd-preset]');
+    }
+
+    const PD_PRESETS = {
+      baseline:  { bw: 50,  layers: 64, prompt: 8192,  prec: 'fp16' },
+      saturated: { bw: 1,   layers: 64, prompt: 8192,  prec: 'fp16' },
+      fp8_fix:   { bw: 1,   layers: 64, prompt: 8192,  prec: 'fp8'  },
+      nvlink32k: { bw: 200, layers: 80, prompt: 32768, prec: 'fp8'  },
+    };
+
+    root.querySelectorAll('[data-pd-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PD_PRESETS[btn.getAttribute('data-pd-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-pd-preset]', btn);
+        bwSlider.value = String(p.bw);
+        layersSlider.value = String(p.layers);
+        promptSlider.value = String(p.prompt);
+        prec = p.prec;
+        root.querySelectorAll('[data-pd-prec]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-pd-prec') === prec)
+        );
+        draw();
+      });
+    });
+
     root.querySelectorAll('[data-pd-prec]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-pd-prec]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         prec = btn.getAttribute('data-pd-prec');
@@ -270,7 +298,12 @@
       });
     });
 
-    [bwSlider, layersSlider, promptSlider].forEach((el) => el.addEventListener('input', draw));
+    [bwSlider, layersSlider, promptSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        draw();
+      })
+    );
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();
@@ -483,8 +516,36 @@
       footEl.innerHTML = notes[policy];
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-lr-preset]');
+    }
+
+    const LR_PRESETS = {
+      baseline:  { policy: 'locality', skew: 1.2, load: 140, nodes: 8 },
+      hot_hash:  { policy: 'hash',     skew: 1.6, load: 200, nodes: 8 },
+      spillover: { policy: 'locality', skew: 1.6, load: 200, nodes: 8 },
+      uniform:   { policy: 'rr',       skew: 0.0, load: 140, nodes: 8 },
+    };
+
+    root.querySelectorAll('[data-lr-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = LR_PRESETS[btn.getAttribute('data-lr-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-lr-preset]', btn);
+        policy = p.policy;
+        root.querySelectorAll('[data-lr-policy]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-lr-policy') === policy)
+        );
+        skewSlider.value = String(p.skew);
+        loadSlider.value = String(p.load);
+        nodesSlider.value = String(p.nodes);
+        simulate();
+      });
+    });
+
     root.querySelectorAll('[data-lr-policy]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-lr-policy]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         policy = btn.getAttribute('data-lr-policy');
@@ -492,7 +553,12 @@
       });
     });
 
-    [skewSlider, loadSlider, nodesSlider].forEach((el) => el.addEventListener('input', simulate));
+    [skewSlider, loadSlider, nodesSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        simulate();
+      })
+    );
     simulate();
   }
 
@@ -733,8 +799,39 @@
       footEl.innerHTML = `<strong>Quadratic vs. Linear Scaling:</strong> Tiered KV fetch scales strictly linearly <em>O</em>(<em>L</em>) while causal attention recomputation scales quadratically <em>O</em>(<em>L</em><sup>2</sup>). Above crossover <em>L</em><sup>*</sup>, even NVMe SSD prefetch beats Tensor Core recomputation, and FP8 KV halves <em>L</em><sup>*</sup> directly.`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-tc-preset]');
+    }
+
+    const TC_PRESETS = {
+      baseline:  { model: '70b', prec: 'fp16', ram: 48, nvme: 12 },
+      fast_8b:   { model: '8b',  prec: 'fp16', ram: 64, nvme: 16 },
+      fp8_70b:   { model: '70b', prec: 'fp8',  ram: 48, nvme: 20 },
+      slow_nvme: { model: '70b', prec: 'fp16', ram: 16, nvme: 4  },
+    };
+
+    root.querySelectorAll('[data-tc-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = TC_PRESETS[btn.getAttribute('data-tc-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-tc-preset]', btn);
+        modelKey = p.model;
+        precKey = p.prec;
+        root.querySelectorAll('[data-tc-model]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-tc-model') === modelKey)
+        );
+        root.querySelectorAll('[data-tc-prec]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-tc-prec') === precKey)
+        );
+        ramSlider.value = String(p.ram);
+        nvmeSlider.value = String(p.nvme);
+        draw();
+      });
+    });
+
     root.querySelectorAll('[data-tc-model]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-tc-model]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         modelKey = btn.getAttribute('data-tc-model');
@@ -744,6 +841,7 @@
 
     root.querySelectorAll('[data-tc-prec]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-tc-prec]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         precKey = btn.getAttribute('data-tc-prec');
@@ -761,7 +859,12 @@
       draw();
     });
 
-    [ramSlider, nvmeSlider].forEach((el) => el.addEventListener('input', draw));
+    [ramSlider, nvmeSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        draw();
+      })
+    );
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();

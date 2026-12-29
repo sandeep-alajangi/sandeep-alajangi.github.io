@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sandeep Alajangi — Personal Website &amp; Staff AI Infrastructure Portfolio</title>
-  <meta name="description" content="Personal website and engineering portfolio of Sandeep Alajangi — Staff AI Infrastructure monographs, interactive hardware &amp; systems labs, clean-room C++20 projects (infercore, kvmesh, streamledger, meshgrad), career record, and notes beyond code." />
+  <title>Sandeep Alajangi — Staff AI Infrastructure &amp; Distributed Systems</title>
+  <meta name="description" content="Engineering portfolio and technical monographs of Sandeep Alajangi — Staff AI Infrastructure, clean-room C++20 systems (infercore, kvmesh, streamledger, meshgrad), and 12 interactive browser labs." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Sandeep Alajangi — Staff AI Infrastructure &amp; Distributed Systems" />
+  <meta property="og:description" content="I engineer the dataplane beneath large-scale ML. 5 technical monographs, 4 clean-room C++20 systems, and 12 interactive hardware labs." />
+  <meta property="og:url" content="https://sandeep-alajangi.github.io/" />
+  <meta property="og:image" content="https://sandeep-alajangi.github.io/assets/og/home.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sandeep Alajangi — Staff AI Infrastructure &amp; Distributed Systems" />
+  <meta name="twitter:description" content="I engineer the dataplane beneath large-scale ML. 5 technical monographs, 4 clean-room C++20 systems, and 12 interactive hardware labs." />
+  <meta name="twitter:image" content="https://sandeep-alajangi.github.io/assets/og/home.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
@@ -15,13 +26,12 @@
     <div class="nav-inner">
       <a class="brand" href="index.html">
         <span class="brand-stamp">[SA // SYS]</span>
-        <span>SANDEEP ALAJANGI</span>
+        <span class="brand-name">SANDEEP ALAJANGI</span>
       </a>
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#monographs">Monographs</a>
-        <a href="#systems">Systems</a>
+        <a href="#work" class="hide-sm">Work</a>
         <a href="#record" class="hide-sm">Record</a>
-        <a class="ic-link" href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
+        <a class="ic-link" href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener" aria-label="GitHub"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span class="nav-label-sm">GitHub</span></a>
         <a class="ic-link hide-sm" href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm1.75 5.4v6.35h2V6.4h-2Zm1-3.15a1.12 1.12 0 1 0 0 2.25 1.12 1.12 0 0 0 0-2.25ZM7.4 6.4v6.35h2V9.3c0-.93.44-1.45 1.2-1.45.72 0 1.05.48 1.05 1.45v3.45h2V8.8c0-1.78-.98-2.6-2.3-2.6-1.05 0-1.63.56-1.95 1.08V6.4h-2Z"/></svg><span>LinkedIn</span></a>
         <button class="theme-btn" type="button" data-theme-toggle title="Toggle Paper / Carbon theme (T)"><svg class="ic-dial" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 1.75 A6.25 6.25 0 0 0 8 14.25 Z" fill="currentColor"/></svg><span class="theme-label">CARBON</span></button>
       </nav>
@@ -29,502 +39,328 @@
   </header>
 
   <div class="page-frame">
-    <div class="rev-strip live-telemetry-strip" id="live-telemetry-strip">
-      <div class="tel-strip-left">
-        <button class="tel-toggle-btn" id="tel-drawer-toggle" type="button" aria-expanded="false" aria-controls="tel-waterfall-drawer" title="Inspect live browser navigation timing &amp; frame pacing">
-          <span class="tel-tag">/inferz</span>
-          <span id="tel-gpu">DETECTING SILICON</span>
-        </button>
-        <span class="tel-sep">&middot;</span>
-        <span id="tel-nav">TTFB --ms &middot; DOM --ms</span>
-        <span class="tel-sep hide-sm">&middot;</span>
-        <span class="tel-frame-wrap hide-sm" title="Rolling 48-frame rAF pacing (p99 ms)">
-          <span id="tel-frame">FRAME P99 --ms</span>
-          <svg id="tel-spark" class="tel-spark" width="52" height="12" viewBox="0 0 52 12" aria-hidden="true"></svg>
-        </span>
-      </div>
-      <div class="tel-strip-right">
-        <span class="sfo-clock-wrap hide-sm"><span class="sfo-dot" aria-hidden="true"></span><span id="sfo-clock">SFO &middot; --:-- PT</span></span>
-        <span class="tel-sep hide-sm">&middot;</span>
-        <a class="ic-link" href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm1.75 5.4v6.35h2V6.4h-2Zm1-3.15a1.12 1.12 0 1 0 0 2.25 1.12 1.12 0 0 0 0-2.25ZM7.4 6.4v6.35h2V9.3c0-.93.44-1.45 1.2-1.45.72 0 1.05.48 1.05 1.45v3.45h2V8.8c0-1.78-.98-2.6-2.3-2.6-1.05 0-1.63.56-1.95 1.08V6.4h-2Z"/></svg><span>LINKEDIN</span></a>
-      </div>
-    </div>
-    <div class="tel-waterfall-drawer" id="tel-waterfall-drawer" hidden>
-      <div class="tel-wf-head">
-        <span><strong>CLIENT-SIDE /INFERZ PAGE PROFILER</strong> &middot; LIVE PERFORMANCE NAVIGATION TIMING &amp; GPU PROBE</span>
-        <span id="tel-wf-env">VIEWPORT --</span>
-      </div>
-      <div class="tel-wf-bar" id="tel-wf-bar" aria-label="Navigation timing waterfall"></div>
-      <div class="tel-wf-grid" id="tel-wf-grid"></div>
-    </div>
-
-    <!-- ==================== SPLIT MASTHEAD ==================== -->
+    <!-- ==================== CALM 7/5 SPLIT MASTHEAD ==================== -->
     <section class="masthead">
       <div class="masthead-left">
         <div>
-          <div class="doc-kicker">TECH LEAD &middot; AI INFRASTRUCTURE &middot; DISTRIBUTED SYSTEMS &middot; C++20</div>
-          <h1>High-throughput ML data engines, low-latency LLM serving, and fleet-scale accelerator efficiency.</h1>
+          <div class="doc-kicker">TECH LEAD &middot; AI INFRASTRUCTURE &middot; GOOGLE</div>
+          <h1>I engineer the dataplane beneath large-scale ML.</h1>
           <p class="masthead-bio">
-            Engineering lead specializing in the memory hierarchy and distributed dataplane beneath large-scale ML workloads—spanning TPU-fleet diagnostics, open-source TensorFlow <code>tf.data</code> internals, exabyte data lineage, and low-latency C++ trading engines.
+            Specializing in the memory hierarchy, serving fabrics, and distributed runtimes powering modern AI&mdash;from TPU-fleet diagnostics and TensorFlow <code>tf.data</code> internals to exabyte data lineage and low-latency C++ engines.
           </p>
           <div class="action-bar">
             <a class="btn btn-primary ic-link" href="posts/ai-systems-roofline-playbook.html"><span>ENG-000: Roofline Lab</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="btn" href="#systems">C++20 Systems</a>
-            <a class="btn ic-link" href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
-            <a class="btn ic-link" href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm1.75 5.4v6.35h2V6.4h-2Zm1-3.15a1.12 1.12 0 1 0 0 2.25 1.12 1.12 0 0 0 0-2.25ZM7.4 6.4v6.35h2V9.3c0-.93.44-1.45 1.2-1.45.72 0 1.05.48 1.05 1.45v3.45h2V8.8c0-1.78-.98-2.6-2.3-2.6-1.05 0-1.63.56-1.95 1.08V6.4h-2Z"/></svg><span>LinkedIn</span></a>
+            <a class="action-link" href="#work">Monographs &amp; C++20 systems &darr;</a>
           </div>
         </div>
 
-        <div class="telemetry-ledger" aria-label="Production Telemetry Summary">
-          <div class="telemetry-row">
-            <span class="tel-k">TPU FLEET</span>
-            <span class="tel-v">31% &rarr; 88% util</span>
-            <span class="tel-desc">Automated GenAI training diagnostics; 75+ eng-years saved</span>
+        <div class="metric-strip" aria-label="Production Track Record Highlights">
+          <div class="metric-item">
+            <span class="m-val">31<svg class="m-arr" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5h10.5M8.5 1.5L12 5l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="square"/></svg>88%</span>
+            <span class="m-lbl">TPU fleet util</span>
           </div>
-          <div class="telemetry-row">
-            <span class="tel-k">TF.DATA OSS</span>
-            <span class="tel-v">6.5&times; TTFB / &minus;50 GB</span>
-            <span class="tel-desc">TF 2.15 <code>warm_start</code> prefetch &amp; <code>parallel_map_fusion</code></span>
+          <div class="metric-item">
+            <span class="m-val">6.5&times;</span>
+            <span class="m-lbl">tf.data TTFB</span>
           </div>
-          <div class="telemetry-row">
-            <span class="tel-k">ML LINEAGE</span>
-            <span class="tel-v">&gt;2.5 EB/day</span>
-            <span class="tel-desc">150K&ndash;600K QPS deduplicated 1,000&times;; combiner ~24h &rarr; &lt;1h</span>
+          <div class="metric-item">
+            <span class="m-val">2.5 EB/day</span>
+            <span class="m-lbl">ML lineage</span>
           </div>
-          <div class="telemetry-row">
-            <span class="tel-k">HFT C++</span>
-            <span class="tel-v">Sub-&mu;s LOB/FIX/WS</span>
-            <span class="tel-desc">Zero-copy feed handlers, RFC 6455 WebSocket &amp; order routing</span>
+          <div class="metric-item">
+            <span class="m-val">sub-&#181;s</span>
+            <span class="m-lbl">HFT C++</span>
           </div>
         </div>
       </div>
 
-      <!-- Orthographic CAD Architecture Schematic -->
+      <!-- Quiet Signature Architecture Figure (Hidden < 720px) -->
       <div class="masthead-right">
         <div class="cad-frame" id="cad-schematic">
           <div class="cad-head">
-            <span>FIG 00 &mdash; AI INFRASTRUCTURE DATAPATH SCHEMATIC</span>
-            <span>SELECT SUBSYSTEM</span>
+            <span>FIG 00 &mdash; DATAPATH</span>
           </div>
           <div class="cad-canvas-wrap">
-            <svg viewBox="0 0 540 396" width="100%" role="img" aria-label="Orthographic CAD schematic of streamledger, infercore, kvmesh, and hardware roofline layers">
+            <svg viewBox="0 0 440 318" width="100%" role="img" aria-label="Architecture diagram linking kvmesh, infercore, streamledger, meshgrad, and hardware roofline">
               <defs>
-                <marker id="cadArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-                  <path d="M0,0.5 L6.5,3.5 L0,6.5 Z" fill="var(--ink-muted)" />
+                <marker id="cadArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                  <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="var(--border-strong)" />
                 </marker>
-                <marker id="cadArrowRev" markerWidth="7" markerHeight="7" refX="1" refY="3.5" orient="auto">
-                  <path d="M6.5,0.5 L0,3.5 L6.5,6.5 Z" fill="var(--ink-muted)" />
+                <marker id="cadArrowRev" markerWidth="6" markerHeight="6" refX="1" refY="3" orient="auto">
+                  <path d="M5.5,0.5 L0,3 L5.5,5.5 Z" fill="var(--border-strong)" />
                 </marker>
               </defs>
 
-              <!-- Layer 1: kvmesh -->
-              <g class="cad-node" data-cad="kvmesh" tabindex="0">
-                <rect class="cad-box" x="14" y="10" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--sig-orange)" stroke-width="1.8" />
-                <rect x="14" y="10" width="5" height="64" rx="0" fill="var(--sig-orange)" />
-                <text x="30" y="30" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-orange)">[L3] KVMESH // DISAGGREGATED SERVING FABRIC</text>
-                <text x="30" y="48" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">P/D Disaggregation &middot; Bounded-Load Locality Router &middot; 3-Tier KV</text>
-                <text x="30" y="64" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Saturation fallback &middot; 256-GPU fleet simulator &middot; chaos harness</text>
+              <!-- L3: kvmesh -->
+              <g class="cad-node" data-cad="kvmesh" tabindex="0" role="button" aria-label="Jump to kvmesh">
+                <rect class="cad-box" x="12" y="10" width="416" height="52" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.2" />
+                <rect x="12" y="10" width="4" height="52" fill="var(--sig-orange)" />
+                <text x="28" y="30" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">[L3] kvmesh</text>
+                <text x="28" y="48" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink-muted)">Disaggregated P/D serving &amp; 3-tier KV fabric</text>
               </g>
 
-              <!-- Bus 1: bidirectional P<->D KV pipe on left, downward telemetry ringbuf on right -->
-              <line x1="48" y1="78" x2="48" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
-              <text x="58" y="96" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">Layer-wise SHM/TCP KV pipe</text>
-              <line x1="336" y1="74" x2="336" y2="108" stroke="var(--ink-muted)" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#cadArrow)" />
-              <text x="346" y="96" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">1:1000 dedup ringbuf</text>
+              <!-- Connector L3 <-> L2 -->
+              <line x1="220" y1="66" x2="220" y2="88" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
 
-              <!-- Layer 2: infercore -->
-              <g class="cad-node" data-cad="infercore" tabindex="0">
-                <rect class="cad-box" x="14" y="112" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="112" width="5" height="64" rx="0" fill="var(--sig-compute)" />
-                <text x="30" y="132" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-compute)">[L2] INFERCORE // C++20 SINGLE-NODE ENGINE</text>
-                <text x="30" y="150" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">mmap Safetensors &middot; FlashAttention &middot; Paged KV (CoW) &middot; Radix Cache</text>
-                <text x="30" y="166" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Sarathi chunked prefill &middot; Metal MSL / AMX / CUDA &middot; /inferz</text>
+              <!-- L2: infercore -->
+              <g class="cad-node" data-cad="infercore" tabindex="0" role="button" aria-label="Jump to infercore">
+                <rect class="cad-box" x="12" y="92" width="416" height="52" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.2" />
+                <rect x="12" y="92" width="4" height="52" fill="var(--sig-compute)" />
+                <text x="28" y="112" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">[L2] infercore</text>
+                <text x="28" y="130" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink-muted)">C++20 LLM engine &middot; Paged KV &middot; Radix &middot; Sarathi</text>
               </g>
 
-              <!-- Bus 2: Upward zero-copy datafeed L1A -> L2 (left) + Training collective/ckpt weights L1B -> L2 (right) -->
-              <line x1="48" y1="210" x2="48" y2="178" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="58" y="198" font-family="var(--font-mono)" font-size="9" fill="var(--ink-muted)">Arrow C ABI ptr (0-copy)</text>
-              <line x1="306" y1="210" x2="306" y2="178" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#cadArrow)" />
-              <text x="316" y="198" font-family="var(--font-mono)" font-size="9" fill="var(--ink-muted)">3D ckpt &middot; miniCCL collectives</text>
+              <!-- Connectors L1A/L1B -> L2 -->
+              <line x1="112" y1="170" x2="112" y2="148" stroke="var(--border-strong)" stroke-width="1.2" marker-end="url(#cadArrow)" />
+              <line x1="328" y1="170" x2="328" y2="148" stroke="var(--border-strong)" stroke-width="1.2" marker-end="url(#cadArrow)" />
 
-              <!-- Layer 3 Split: L1A streamledger (left) + L1B meshgrad (right) -->
-              <g class="cad-node" data-cad="streamledger" tabindex="0">
-                <rect class="cad-box" x="14" y="214" width="250" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="214" width="5" height="64" rx="0" fill="var(--sig-ok)" />
-                <text x="27" y="233" font-family="var(--font-mono)" font-size="10" font-weight="600" fill="var(--sig-ok)">[L1A] STREAMLEDGER</text>
-                <text x="27" y="250" font-family="var(--font-sans)" font-size="11" fill="var(--ink)">Arrow ABI &middot; Warm-Start &middot; Fusion</text>
-                <text x="27" y="266" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">1,000&times; dedup &middot; Merkle lineage</text>
+              <!-- L1A: streamledger + L1B: meshgrad -->
+              <g class="cad-node" data-cad="streamledger" tabindex="0" role="button" aria-label="Jump to streamledger">
+                <rect class="cad-box" x="12" y="174" width="200" height="52" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.2" />
+                <rect x="12" y="174" width="4" height="52" fill="var(--sig-ok)" />
+                <text x="28" y="194" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">[L1A] streamledger</text>
+                <text x="28" y="212" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink-muted)">Arrow ABI &amp; lineage</text>
               </g>
 
-              <g class="cad-node" data-cad="meshgrad" tabindex="0">
-                <rect class="cad-box" x="276" y="214" width="250" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="276" y="214" width="5" height="64" rx="0" fill="var(--sig-compute)" />
-                <text x="289" y="233" font-family="var(--font-mono)" font-size="10" font-weight="600" fill="var(--sig-compute)">[L1B] MESHGRAD</text>
-                <text x="289" y="250" font-family="var(--font-sans)" font-size="11" fill="var(--ink)">Ring / RHD &middot; 1F1B &middot; FSDP</text>
-                <text x="289" y="266" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">miniCCL &middot; async double-buf ckpt</text>
+              <g class="cad-node" data-cad="meshgrad" tabindex="0" role="button" aria-label="Jump to meshgrad">
+                <rect class="cad-box" x="228" y="174" width="200" height="52" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.2" />
+                <rect x="228" y="174" width="4" height="52" fill="var(--sig-compute)" />
+                <text x="244" y="194" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">[L1B] meshgrad</text>
+                <text x="244" y="212" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink-muted)">miniCCL &amp; 3D mesh</text>
               </g>
 
-              <!-- Bus 3: Bidirectional hardware counters & memory transactions L0 <-> L1/L2 -->
-              <line x1="48" y1="282" x2="48" y2="312" stroke="var(--ink-muted)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
-              <text x="58" y="300" font-family="var(--font-mono)" font-size="9.2" fill="var(--ink-muted)">HBM / LPDDR5X bytes &middot; Tensor Core FLOPs &middot; PCIe / NVMe BW</text>
+              <!-- Connector L0 <-> L1 -->
+              <line x1="220" y1="230" x2="220" y2="252" stroke="var(--border-strong)" stroke-width="1.2" marker-start="url(#cadArrowRev)" marker-end="url(#cadArrow)" />
 
-              <!-- Layer 4: Hardware Roofline -->
-              <g class="cad-node" data-cad="roofline" tabindex="0">
-                <rect class="cad-box" x="14" y="316" width="512" height="64" rx="0" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.2" />
-                <rect x="14" y="316" width="5" height="64" rx="0" fill="var(--sig-bw)" />
-                <text x="30" y="336" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--sig-bw)">[L0] HARDWARE ROOFLINE &amp; MEMORY BOUNDARIES</text>
-                <text x="30" y="354" font-family="var(--font-sans)" font-size="12" fill="var(--ink)">Ridge Point I* = Peak / BW &middot; GQA KV Capacity &middot; Goodput SLOs</text>
-                <text x="30" y="370" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Apple M5 Pro &middot; NVIDIA H100 SXM5 &middot; NVIDIA B200 SXM</text>
+              <!-- L0: Hardware Roofline -->
+              <g class="cad-node" data-cad="roofline" tabindex="0" role="button" aria-label="Jump to Roofline Playbook">
+                <rect class="cad-box" x="12" y="256" width="416" height="52" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.2" />
+                <rect x="12" y="256" width="4" height="52" fill="var(--sig-bw)" />
+                <text x="28" y="276" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">[L0] roofline</text>
+                <text x="28" y="294" font-family="var(--font-sans)" font-size="11.5" fill="var(--ink-muted)">HBM bandwidth, FLOPs &amp; serving goodput ceilings</text>
               </g>
             </svg>
           </div>
-          <div class="cad-spec-strip" id="cad-spec-strip">
-            <div class="cad-spec-text" id="cad-spec-text">
-              <strong>KVMESH:</strong> Decouples compute-bound Prefill from bandwidth-bound Decode via layer-wise pipelined SHM/TCP transfer, bounded-load locality routing, and 3-tier KV offload.
-            </div>
-            <div class="btn-group">
-              <a class="btn btn-primary btn-sm" id="cad-essay-link" href="posts/kvmesh-disaggregated-serving-fabric.html">ENG-002</a>
-              <a class="btn btn-sm ic-link" id="cad-repo-link" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><span>REPO</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            </div>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 01 // MONOGRAPHS & INTERACTIVE INSTRUMENTS ==================== -->
-    <section class="band" id="monographs">
+    <!-- ==================== 01 // WORK: SYSTEMS & MONOGRAPHS ==================== -->
+    <section class="band" id="work">
       <div class="band-head">
-        <h2 class="band-title"><span class="idx">01 //</span>Monographs &amp; Interactive Instruments</h2>
-        <span class="band-note">5 Technical Monographs &middot; 12 Browser Instruments &middot; Analytical Models + Live Benchmarks</span>
+        <h2 class="band-title"><span class="idx">01 //</span>Work</h2>
+        <span class="band-note">5 monographs, 4 systems, 12 labs</span>
       </div>
 
-      <div class="flush-grid-2">
-        <article class="cell cell-featured" style="grid-column: 1 / -1;">
-          <div class="cell-meta">
-            <span class="spec-tag sig-bw">ENG-000 // FOUNDATIONS</span>
-            <span>1 INSTRUMENT + 200MS SILICON PROBE &middot; 14 MIN</span>
+      <!-- Foundations Full-Width Slim Row (ENG-000) -->
+      <article class="work-featured" id="work-roofline">
+        <div class="work-featured-body">
+          <div class="work-featured-top">
+            <span class="spec-tag sig-bw">ENG-000</span>
+            <h3><a href="posts/ai-systems-roofline-playbook.html">The AI Systems Roofline Playbook</a></h3>
           </div>
-          <h3><a href="posts/ai-systems-roofline-playbook.html">The AI Systems Roofline Playbook: FLOPs, Bandwidth, KV Math &amp; Goodput</a></h3>
           <p>
-            Why batch-1 FP16 decode executes at 1.0 FLOP/byte on a 295 FLOP/byte H100 ridge, how W4A16 differs from native FP4 Tensor Cores, and where GQA and KV capacity set the serving goodput frontier—with a live 200ms in-browser STREAM + SGEMM probe plotting your own machine on the Roofline.
+            FLOPs, HBM bandwidth, KV capacity math, and serving goodput&mdash;with a live 200ms in-browser STREAM + SGEMM probe plotting your own silicon.
           </p>
-          <div class="cell-specs">INSTRUMENT: Log-log Roofline Explorer (M5 Pro / H100 / B200, live 200ms browser silicon probe, crosshair HUD, OOM markers)</div>
+        </div>
+        <a class="work-featured-cta ic-link" href="posts/ai-systems-roofline-playbook.html"><span>Open ENG-000 lab</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+      </article>
+
+      <!-- 2x2 Unified Systems + Monographs Grid -->
+      <div class="flush-grid-2" id="systems">
+        <article class="cell" id="work-infercore">
+          <div class="cell-meta">
+            <span class="spec-tag sig-compute">ENG-001</span>
+            <span class="cell-meta-right">18 min &middot; 3 labs</span>
+          </div>
+          <h3><a href="posts/infercore-llm-inference-from-scratch.html"><span class="work-repo">infercore</span><span class="work-sep">&mdash;</span><span class="work-dek">A C++20 LLM inference engine from first principles</span></a></h3>
+          <p>
+            Zero-copy <code>mmap</code> Safetensors, tiled FlashAttention, Copy-on-Write Paged KV block tables, Radix prefix trees, and Sarathi chunked prefill.
+          </p>
+          <div class="metric-pills" data-benchmark-project="infercore" aria-label="Measured infercore benchmarks"></div>
           <div class="cell-foot">
-            <a class="ic-link" href="posts/ai-systems-roofline-playbook.html"><span>Read Monograph</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="ic-link" href="posts/ai-systems-roofline-playbook.html#bench-silicon"><span>Bench My Silicon (200ms)</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link" href="posts/infercore-llm-inference-from-scratch.html"><span>Read ENG-001</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link foot-secondary" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
           </div>
         </article>
 
-        <article class="cell">
+        <article class="cell" id="work-kvmesh">
           <div class="cell-meta">
-            <span class="spec-tag sig-compute">ENG-001 // INFERCORE</span>
-            <span>3 INSTRUMENTS &middot; 18 MIN</span>
+            <span class="spec-tag sig-orange">ENG-002</span>
+            <span class="cell-meta-right">19 min &middot; 3 labs</span>
           </div>
-          <h3><a href="posts/infercore-llm-inference-from-scratch.html">Building <code>infercore</code>: A C++20 LLM Inference Engine from First Principles</a></h3>
+          <h3><a href="posts/kvmesh-disaggregated-serving-fabric.html"><span class="work-repo">kvmesh</span><span class="work-sep">&mdash;</span><span class="work-dek">Disaggregated Prefill&ndash;Decode serving &amp; tiered KV fabric</span></a></h3>
           <p>
-            Zero-copy <code>mmap</code> Safetensors weight views, online-softmax FlashAttention tiling, virtual-memory Paged KV block tables with Copy-on-Write, Radix prefix trees, and Sarathi chunked prefill scheduling.
+            Layer-wise pipelined zero-copy SHM/TCP/RDMA KV transfer with saturation fallback, bounded-load locality routing, and 3-tier offload.
           </p>
-          <div class="cell-specs">INSTRUMENTS: Paged KV Allocator &middot; Radix Prefix Stepper &middot; Chunked Prefill Gantt &amp; ITL SLO Monitor</div>
+          <div class="metric-pills" data-benchmark-project="kvmesh" aria-label="Measured kvmesh benchmarks"></div>
           <div class="cell-foot">
-            <a class="ic-link" href="posts/infercore-llm-inference-from-scratch.html"><span>Read Monograph</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link" href="posts/kvmesh-disaggregated-serving-fabric.html"><span>Read ENG-002</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link foot-secondary" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
           </div>
         </article>
 
-        <article class="cell">
+        <article class="cell" id="work-streamledger">
           <div class="cell-meta">
-            <span class="spec-tag sig-orange">ENG-002 // KVMESH</span>
-            <span>3 INSTRUMENTS &middot; 19 MIN</span>
+            <span class="spec-tag sig-ok">ENG-003</span>
+            <span class="cell-meta-right">17 min &middot; 3 labs</span>
           </div>
-          <h3><a href="posts/kvmesh-disaggregated-serving-fabric.html">Building <code>kvmesh</code>: Disaggregated Prefill&ndash;Decode Serving &amp; Tiered KV Fabric</a></h3>
+          <h3><a href="posts/streamledger-zero-copy-data-lineage.html"><span class="work-repo">streamledger</span><span class="work-sep">&mdash;</span><span class="work-dek">Zero-copy Arrow data engines &amp; Merkle lineage</span></a></h3>
           <p>
-            Layer-wise pipelined zero-copy SHM/TCP KV transfer with saturation fallback, bounded-load prefix locality routing under Zipf skew, the <em>L</em><sup>*</sup> prefetch-vs-recompute boundary, and 1,000&times; dedup telemetry sidecars.
+            Apache Arrow C ABI ownership handoffs, Linux <code>io_uring</code> async reads, SHA-256 verified DAG fusion, and 1,000&times; deduplicated provenance.
           </p>
-          <div class="cell-specs">INSTRUMENTS: P&rarr;D Layer Pipeline &middot; Locality Router Heatmap &middot; 3-Tier <em>L</em><sup>*</sup> Crossover Plot</div>
+          <div class="metric-pills" data-benchmark-project="streamledger" aria-label="Measured streamledger benchmarks"></div>
           <div class="cell-foot">
-            <a class="ic-link" href="posts/kvmesh-disaggregated-serving-fabric.html"><span>Read Monograph</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link" href="posts/streamledger-zero-copy-data-lineage.html"><span>Read ENG-003</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link foot-secondary" href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
           </div>
         </article>
 
-        <article class="cell">
+        <article class="cell" id="work-meshgrad">
           <div class="cell-meta">
-            <span class="spec-tag sig-ok">ENG-003 // STREAMLEDGER</span>
-            <span>3 INSTRUMENTS &middot; 17 MIN</span>
+            <span class="spec-tag sig-compute">ENG-004</span>
+            <span class="cell-meta-right">18 min &middot; 2 labs</span>
           </div>
-          <h3><a href="posts/streamledger-zero-copy-data-lineage.html">Building <code>streamledger</code>: Zero-Copy Arrow Data Engines, Fusion &amp; Merkle Lineage</a></h3>
+          <h3><a href="posts/meshgrad-distributed-training-collectives.html"><span class="work-repo">meshgrad</span><span class="work-sep">&mdash;</span><span class="work-dek">Distributed training collectives &amp; 3D parallelism</span></a></h3>
           <p>
-            Eliminating accelerator input stalls via Apache Arrow C Data Interface ownership handoffs, deterministic warm-start prefetch, SHA-256 verified DAG operator fusion, and 1,000&times; deduplicated Merkle shard provenance.
+            Hockney &alpha;&ndash;&beta; Ring vs. Rabenseifner RHD collectives, 1F1B pipeline scheduling, overlapped FSDP sharding, and async double-buffered checkpoints.
           </p>
-          <div class="cell-specs">INSTRUMENTS: Arrow C ABI vs Pickle &middot; Verified DAG Fusion RAM &middot; 1,000&times; Dedup &amp; Merkle Tamper Lab</div>
+          <div class="metric-pills" data-benchmark-project="meshgrad" aria-label="Measured meshgrad benchmarks"></div>
           <div class="cell-foot">
-            <a class="ic-link" href="posts/streamledger-zero-copy-data-lineage.html"><span>Read Monograph</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link" href="posts/meshgrad-distributed-training-collectives.html"><span>Read ENG-004</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
+            <a class="ic-link foot-secondary" href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
           </div>
         </article>
-
-        <article class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag sig-compute">ENG-004 // MESHGRAD</span>
-            <span>2 INSTRUMENTS &middot; 18 MIN</span>
-          </div>
-          <h3><a href="posts/meshgrad-distributed-training-collectives.html">Building <code>meshgrad</code>: Distributed Training Collectives, 3D Parallelism &amp; Async Checkpointing</a></h3>
-          <p>
-            Hockney &alpha;&ndash;&beta; crossover between Ring-AllReduce and Rabenseifner Halving&ndash;Doubling, 1F1B pipeline bubbles vs. GPipe activation memory, overlapped FSDP parameter sharding, and double-buffered asynchronous checkpointing.
-          </p>
-          <div class="cell-specs">INSTRUMENTS: &alpha;&ndash;&beta; Collective Crossover Analyzer &middot; 1F1B Pipeline Bubble &amp; FSDP Overlap Timeline</div>
-          <div class="cell-foot">
-            <a class="ic-link" href="posts/meshgrad-distributed-training-collectives.html"><span>Read Monograph</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener"><span>Source</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- ==================== 02 // CLEAN-ROOM C++20 SYSTEMS ==================== -->
-    <section class="band" id="systems">
-      <div class="band-head">
-        <h2 class="band-title"><span class="idx">02 //</span>Clean-Room C++20 Systems</h2>
-        <span class="band-note">Live Empirical Feed: <code>assets/data/benchmarks.json</code></span>
-      </div>
-
-      <div class="flush-grid-2">
-        <!-- infercore -->
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag sig-compute">C++20 &middot; METAL / AMX / CUDA</span>
-            <span>INFERENCE ENGINE</span>
-          </div>
-          <h3><a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore</a></h3>
-          <p>
-            From-scratch C++20 LLM runtime: <code>mmap</code> Safetensors, tiled FlashAttention, INT4/INT8 GEMV &amp; batched prefill GEMM, Paged KV with CoW, Radix prefix cache, Sarathi chunked prefill, fused QKV+Gate/Up, exact speculative decoding, and <code>/inferz</code> Perfetto profiler.
-          </p>
-          <div class="sys-bench-mini" data-benchmark-project="infercore">
-            <div class="sys-bench-head">
-              <span>BENCHMARKS // SUMMARY.JSON</span>
-              <span data-bench-status>PENDING HW RUN</span>
-            </div>
-            <div class="sys-bench-rows"></div>
-          </div>
-          <div class="cell-foot">
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
-            <a class="ic-link" href="posts/infercore-llm-inference-from-scratch.html"><span>ENG-001</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-          </div>
-        </div>
-
-        <!-- kvmesh -->
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag sig-orange">C++20 &middot; SHM / TCP / RDMA</span>
-            <span>SERVING FABRIC</span>
-          </div>
-          <h3><a href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener">kvmesh</a></h3>
-          <p>
-            Disaggregated Prefill&ndash;Decode router and KV fabric: layer-wise pipelined zero-copy SHM/TCP/RDMA-UCX KV transfer, FP16/BF16/FP8 wire quantization, bounded-load locality routing, 3-tier VRAM&rarr;RAM&rarr;NVMe offload, lock-free 1,000&times; dedup sidecar, chaos harness, and 256-GPU sim.
-          </p>
-          <div class="sys-bench-mini" data-benchmark-project="kvmesh">
-            <div class="sys-bench-head">
-              <span>BENCHMARKS // SUMMARY.JSON</span>
-              <span data-bench-status>PENDING HW RUN</span>
-            </div>
-            <div class="sys-bench-rows"></div>
-          </div>
-          <div class="cell-foot">
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/kvmesh" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
-            <a class="ic-link" href="posts/kvmesh-disaggregated-serving-fabric.html"><span>ENG-002</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-          </div>
-        </div>
-
-        <!-- streamledger -->
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag sig-ok">C++20 &middot; ARROW / IO_URING / SQL</span>
-            <span>DATA &amp; LINEAGE</span>
-          </div>
-          <h3><a href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener">streamledger</a></h3>
-          <p>
-            Multimodal sharded data engine and provenance ledger: zero-copy Arrow C ABI &amp; Parquet adapter, Linux <code>io_uring</code> async <code>O_DIRECT</code>, deterministic warm-start prefetch, SHA-256 verified DAG fusion, 1,000&times; dedup Merkle lineage + DuckDB SQL audit, and stall profiler.
-          </p>
-          <div class="sys-bench-mini" data-benchmark-project="streamledger">
-            <div class="sys-bench-head">
-              <span>BENCHMARKS // SUMMARY.JSON</span>
-              <span data-bench-status>PENDING HW RUN</span>
-            </div>
-            <div class="sys-bench-rows"></div>
-          </div>
-          <div class="cell-foot">
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/streamledger" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
-            <a class="ic-link" href="posts/streamledger-zero-copy-data-lineage.html"><span>ENG-003</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-          </div>
-        </div>
-
-        <!-- meshgrad -->
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag sig-compute">C++20 &middot; MINICCL / 3D</span>
-            <span>DISTRIBUTED TRAINING</span>
-          </div>
-          <h3><a href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener">meshgrad</a></h3>
-          <p>
-            Clean-room distributed training collectives and 3D parallelism engine: Ring-AllReduce, Rabenseifner Halving&ndash;Doubling, Tree Broadcast, MoE All-to-All, 1F1B pipeline + FSDP comm-compute overlap, and double-buffered async checkpointing.
-          </p>
-          <div class="sys-bench-mini" data-benchmark-project="meshgrad">
-            <div class="sys-bench-head">
-              <span>BENCHMARKS // SUMMARY.JSON</span>
-              <span data-bench-status>PENDING HW RUN</span>
-            </div>
-            <div class="sys-bench-rows"></div>
-          </div>
-          <div class="cell-foot">
-            <a class="ic-link" href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
-            <a class="ic-link" href="posts/meshgrad-distributed-training-collectives.html"><span>ENG-004</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-          </div>
-        </div>
-      </div>
-
-      <!-- Upstream Open-Source Contributions Ledger -->
-      <div class="archive-ledger" aria-label="Upstream Open-Source Contributions">
-        <div class="archive-row">
-          <span class="arch-tag">UPSTREAM // 01</span>
-          <a class="arch-name" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener">tensorflow/tf.data warm_start</a>
-          <span class="arch-desc">Shipped TF 2.15 asynchronous iterator warm-start prefetch: 6.5&times; faster time-to-first-batch and 41% shorter LLM fine-tuning startup.</span>
-          <a class="mono ic-link" style="font-size:0.72rem;" href="posts/streamledger-zero-copy-data-lineage.html" ><span>ENG-003</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-        </div>
-        <div class="archive-row">
-          <span class="arch-tag">UPSTREAM // 02</span>
-          <a class="arch-name" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener">Grappler parallel_map_fusion</a>
-          <span class="arch-desc">Algebraic DAG fusion pass collapsing parallel map buffers in upstream TensorFlow, saving 50 GB host RAM per job and 51 eng-years.</span>
-          <a class="mono ic-link" style="font-size:0.72rem;" href="https://github.com/tensorflow/tensorflow" target="_blank" rel="noopener"><span>UPSTREAM</span><svg class="ic-reticle" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" stroke-linejoin="miter"/></svg></a>
-        </div>
       </div>
     </section>
 
-    <!-- ==================== 03 // PRODUCTION RECORD & CREDENTIALS ==================== -->
+    <!-- ==================== 02 // RECORD ==================== -->
     <section class="band" id="record">
       <div class="band-head">
-        <h2 class="band-title"><span class="idx">03 //</span>Production Record &amp; Credentials</h2>
-        <span class="band-note">Publicly Verifiable Career Track Record</span>
+        <h2 class="band-title"><span class="idx">02 //</span>Record</h2>
+        <span class="band-note">Career track record and honors</span>
       </div>
 
       <div class="record-row">
         <div class="record-org">
           <div class="org-name">Google</div>
-          <div class="org-role">Tech Lead, AI Infrastructure &amp; Resource Efficiency</div>
-          <div class="org-date">Nov 2019 &ndash; Present &middot; Bay Area, CA</div>
+          <div class="org-role">Tech Lead, AI Infrastructure</div>
+          <div class="org-date">Nov 2019 &ndash; Present<span class="org-loc">Bay Area, CA</span></div>
         </div>
         <div class="record-detail">
           <ul>
-            <li><strong>TPU-Fleet Diagnostics &amp; GenAI Training Efficiency:</strong> Led automated fleet performance diagnostics lifting GenAI training utilization from <strong>31% &rarr; 88%</strong> and saving <strong>75+ engineering-years</strong>.</li>
-            <li><strong>Exabyte ML Data Lineage Platform:</strong> Architected cross-org ML data-lineage infrastructure ingesting <strong>&gt;2.5 EB/day</strong>; collapsed <strong>150K&ndash;600K QPS</strong> telemetry via <strong>1,000&times; deduplication</strong> and reduced combiner latency from <strong>~24h &rarr; &lt;1h</strong>.</li>
-            <li><strong>Open-Source TensorFlow <code>tf.data</code> Maintainer:</strong> Shipped TensorFlow 2.15 <code>warm_start</code> asynchronous prefetch (<strong>6.5&times; faster first batch</strong>, <strong>41% shorter LLM fine-tuning</strong>) and Grappler <code>parallel_map_fusion</code> (saving <strong>50 GB host RAM</strong> per job and <strong>51 eng-years</strong>).</li>
-            <li><strong>Inference Capacity &amp; Multimodal Evaluation:</strong> Drove <strong>900+ TPU</strong> inference capacity and fault-tolerant multimodal eval pipelines, prototyped a <strong>10&times; faster Python-to-C++ serving runtime</strong>, and built a 23-service Google TV ingestion/QC platform.</li>
+            <li>Led automated TPU-fleet diagnostics lifting GenAI training utilization from <strong>31% &rarr; 88%</strong> across production clusters, saving 75+ engineering-years and supporting 900+ TPU inference capacity.</li>
+            <li>Architected cross-org ML data-lineage infrastructure ingesting <strong>&gt;2.5 EB/day</strong>, collapsing 150K&ndash;600K QPS telemetry via 1,000&times; deduplication and cutting combiner latency from ~24h to &lt;1h.</li>
+            <li>Maintained upstream TensorFlow <code>tf.data</code>, shipping TF 2.15 <code>warm_start</code> prefetch (<strong>6.5&times;</strong> faster time-to-first-batch) and Grappler <code>parallel_map_fusion</code> saving 50 GB host RAM per job.</li>
           </ul>
         </div>
       </div>
 
-      <div class="record-row">
+      <div class="record-row record-row-compact">
         <div class="record-org">
           <div class="org-name">AlphaGrep Securities</div>
-          <div class="org-role">Senior SWE, Low-Latency Trading Systems</div>
+          <div class="org-role">Senior SWE, Trading Systems</div>
           <div class="org-date">2018 &ndash; 2019</div>
         </div>
         <div class="record-detail">
-          <ul>
-            <li>Built low-latency <strong>C++ crypto feed handlers</strong>, real-time <strong>limit-order-book reconstruction</strong>, and custom zero-copy <strong>RFC 6455 WebSocket</strong> clients.</li>
-            <li>Co-developed core <strong>C++ FIX engine</strong> and multi-venue order routing systems alongside low-overhead <strong>Python&harr;C++ strategy connectors</strong>.</li>
-          </ul>
+          <p>Low-latency C++ feed handlers, limit-order-book reconstruction, zero-copy WebSocket clients, and core FIX routing.</p>
         </div>
       </div>
 
-      <div class="record-row">
+      <div class="record-row record-row-compact">
         <div class="record-org">
           <div class="org-name">Directi</div>
-          <div class="org-role">Software Engineer, Machine Learning (Ad Tech)</div>
-          <div class="org-date">May 2017 &ndash; May 2018 &middot; Bengaluru, India</div>
+          <div class="org-role">SWE, Machine Learning</div>
+          <div class="org-date">2017 &ndash; 2018</div>
         </div>
         <div class="record-detail">
-          <ul>
-            <li>Shipped <strong>Redis-backed low-latency online scoring APIs</strong> for ad click-through-rate (CTR) prediction and real-time-bidding floor-price estimation in production ad serving.</li>
-            <li>Built offline <strong>ML evaluation and backtesting pipelines</strong> benchmarking trained candidate models against production heuristic baselines prior to traffic rollout.</li>
-          </ul>
+          <p>Redis-backed online CTR and RTB floor-price scoring APIs alongside offline model backtesting pipelines.</p>
         </div>
       </div>
 
-      <div class="record-row">
+      <div class="record-row record-row-compact">
         <div class="record-org">
           <div class="org-name">Goldman Sachs</div>
-          <div class="org-role">Software Engineering Intern, Control Platforms</div>
-          <div class="org-date">May 2016 &ndash; Jul 2016 &middot; Bengaluru, India</div>
+          <div class="org-role">SWE Intern, Control Platforms</div>
+          <div class="org-date">2016</div>
         </div>
         <div class="record-detail">
-          <ul>
-            <li>Automated monthly fee-adjustment reconciliation and regulatory reporting workflows using <strong>SQL stored procedures</strong> and <strong>shell automation scripts</strong>.</li>
-          </ul>
+          <p>Automated monthly fee-adjustment reconciliation and regulatory reporting workflows in SQL and shell.</p>
         </div>
       </div>
 
-      <div class="record-row">
+      <div class="record-row record-row-compact">
         <div class="record-org">
           <div class="org-name">Education &amp; Honors</div>
-          <div class="org-role">B.E. Computer Science &middot; BIT Mesra</div>
+          <div class="org-role">B.E. Computer Science<br />BIT&nbsp;Mesra</div>
           <div class="org-date">2013 &ndash; 2017</div>
         </div>
         <div class="record-detail">
-          <ul>
-            <li><strong>ICPC &amp; Global Algorithms:</strong> ACM ICPC India Finals <strong>Rank 22</strong> (Kolkata Regional <strong>Rank 16</strong>) &middot; Morgan Stanley World Codeathon <strong>Rank 96</strong> &middot; HackerRank World Cup <strong>Rank 180</strong> &middot; Meta Hacker Cup <strong>Rank 514</strong>.</li>
-            <li><strong>National Engineering Hackathons:</strong> Goldman Sachs All-India Hackathon <strong>Rank 1</strong> (2016) &amp; <strong>Rank 4</strong> (2015) &middot; Snapdeal National Hackathon <strong>Rank 7</strong> (2015).</li>
-          </ul>
+          <p><strong>Algorithms:</strong> ACM ICPC India Finals Rank 22 (Kolkata Regional Rank 16) &middot; Morgan Stanley Codeathon Rank 96 &middot; Meta Hacker Cup Rank 514.</p>
+          <p><strong>Hackathons:</strong> Goldman Sachs All-India Hackathon Rank 1 (2016) &amp; Rank 4 (2015) &middot; Snapdeal National Hackathon Rank 7 (2015).</p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 04 // OFF THE CLOCK ==================== -->
+    <!-- ==================== 03 // OFF THE CLOCK ==================== -->
     <section class="band" id="off-the-clock">
       <div class="band-head">
-        <h2 class="band-title"><span class="idx">04 //</span>Off the Clock</h2>
-        <span class="band-note">Away from Profilers &amp; Compilers</span>
+        <h2 class="band-title"><span class="idx">03 //</span>Off the Clock</h2>
+        <span class="band-note">Away from profilers and compilers</span>
       </div>
 
-      <div class="flush-grid-3">
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag">FIELD &amp; COURT</span>
-            <span>BAY AREA</span>
-          </div>
+      <div class="off-grid">
+        <div class="off-col">
           <h3>Cricket, Soccer &amp; Badminton</h3>
-          <p style="margin-bottom:0;">
-            Weekend cricket leagues, pick-up soccer, and fast badminton rallies. Different arena from distributed systems, same appreciation for timing, anticipation, and clean team execution under pressure.
+          <p>
+            Weekend Bay Area cricket leagues, pick-up soccer, and fast badminton rallies&mdash;different arena from distributed systems, same appreciation for timing and team execution.
           </p>
         </div>
 
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag">MENTORSHIP &amp; CRAFT</span>
-            <span>ALGORITHMS</span>
-          </div>
-          <h3>Algorithmic Thinking &amp; Systems Mentorship</h3>
-          <p style="margin-bottom:0;">
-            Years of competitive problem solving still shape how I review designs and mentor engineers: strip away accidental abstraction, prove the tightest invariant first, and choose cache-friendly data layouts over cleverness.
+        <div class="off-col">
+          <h3>Systems Mentorship</h3>
+          <p>
+            Years of competitive problem solving still shape how I review designs: strip away accidental abstraction, prove the tightest invariant first, and prefer cache-friendly layouts.
           </p>
         </div>
 
-        <div class="cell">
-          <div class="cell-meta">
-            <span class="spec-tag">WORKBENCH</span>
-            <span>SILICON</span>
-          </div>
+        <div class="off-col">
           <h3>Hardware &amp; Kernel Tinkering</h3>
-          <p style="margin-bottom:0;">
-            Benchmarking unified memory bandwidth ceilings on local Apple Silicon, inspecting generated Metal shader / SIMD assembly, and validating analytical performance models against live counters.
+          <p>
+            Benchmarking unified memory ceilings on Apple Silicon, reading generated Metal and SIMD assembly, and validating analytical rooflines against live counters.
           </p>
         </div>
       </div>
     </section>
   </div>
 
+  <!-- Live /inferz Client-Side Telemetry Drawer (Triggered from footer or Cmd+K) -->
+  <div class="tel-waterfall-drawer" id="tel-waterfall-drawer" hidden>
+    <div class="tel-wf-inner">
+      <div class="tel-wf-head">
+        <span><strong>/INFERZ PAGE PROFILER</strong> &middot; LIVE NAVIGATION TIMING &amp; SILICON PROBE</span>
+        <span class="tel-wf-head-right">
+          <span id="tel-wf-env">VIEWPORT --</span>
+          <button class="seg-btn" type="button" id="tel-wf-close">CLOSE [ESC]</button>
+        </span>
+      </div>
+      <div class="tel-wf-bar" id="tel-wf-bar" aria-label="Navigation timing waterfall"></div>
+      <div class="tel-wf-grid" id="tel-wf-grid"></div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>SANDEEP ALAJANGI &middot; STATIC HTML5/CANVAS/KATEX &middot; PRESS <kbd>T</kbd> FOR PAPER/CARBON &middot; <kbd>&#8984;K</kbd> COMMANDS</span>
+      <div class="footer-meta">
+        <span>SANDEEP ALAJANGI</span>
+        <button class="footer-inferz-btn" id="tel-drawer-toggle" type="button" aria-expanded="false" aria-controls="tel-waterfall-drawer" title="Inspect live browser navigation timing &amp; silicon probe">
+          <span class="tel-tag-inline">/inferz</span>
+          <span>&middot;</span>
+          <span id="tel-nav">TTFB --ms</span>
+        </button>
+        <span class="sfo-clock-wrap"><span class="sfo-dot" aria-hidden="true"></span><span id="sfo-clock">SFO &middot; --:-- PT</span></span>
+        <span><kbd>T</kbd> THEME &middot; <kbd>&#8984;K</kbd></span>
+      </div>
       <div class="footer-links">
         <a class="ic-link" href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GitHub</span></a>
         <a class="ic-link" href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1Zm1.75 5.4v6.35h2V6.4h-2Zm1-3.15a1.12 1.12 0 1 0 0 2.25 1.12 1.12 0 0 0 0-2.25ZM7.4 6.4v6.35h2V9.3c0-.93.44-1.45 1.2-1.45.72 0 1.05.48 1.05 1.45v3.45h2V8.8c0-1.78-.98-2.6-2.3-2.6-1.05 0-1.63.56-1.95 1.08V6.4h-2Z"/></svg><span>LinkedIn</span></a>
@@ -535,82 +371,46 @@
   <script src="assets/js/site.js"></script>
   <script>
     (function () {
-      const SUBSYSTEMS = {
-        kvmesh: {
-          label: 'KVMESH',
-          text: 'Decouples compute-bound Prefill from bandwidth-bound Decode via layer-wise pipelined SHM/TCP transfer, bounded-load locality routing, and 3-tier KV offload.',
-          essay: 'posts/kvmesh-disaggregated-serving-fabric.html',
-          essayLabel: 'ENG-002',
-          repo: 'https://github.com/sandeep-alajangi/kvmesh',
-          color: 'var(--sig-orange)',
-        },
-        infercore: {
-          label: 'INFERCORE',
-          text: 'C++20 LLM inference runtime: mmap Safetensors, online-softmax FlashAttention, Paged KV with CoW, Radix prefix tree, Sarathi chunked prefill, and /inferz profiler.',
-          essay: 'posts/infercore-llm-inference-from-scratch.html',
-          essayLabel: 'ENG-001',
-          repo: 'https://github.com/sandeep-alajangi/infercore',
-          color: 'var(--sig-compute)',
-        },
-        streamledger: {
-          label: 'STREAMLEDGER',
-          text: 'Zero-copy Arrow C Data Interface multimodal data engine, warm-start async prefetch, SHA-256 verified DAG fusion, and 1,000x deduplicated Merkle lineage.',
-          essay: 'posts/streamledger-zero-copy-data-lineage.html',
-          essayLabel: 'ENG-003',
-          repo: 'https://github.com/sandeep-alajangi/streamledger',
-          color: 'var(--sig-ok)',
-        },
-        meshgrad: {
-          label: 'MESHGRAD',
-          text: 'C++20 miniCCL collectives (Ring-AllReduce, Rabenseifner RHD, MoE All-to-All), 1F1B pipeline + FSDP overlap scheduling, and double-buffered async checkpointing.',
-          essay: 'posts/meshgrad-distributed-training-collectives.html',
-          essayLabel: 'ENG-004',
-          repo: 'https://github.com/sandeep-alajangi/meshgrad',
-          color: 'var(--sig-compute)',
-        },
-        roofline: {
-          label: 'ROOFLINE',
-          text: 'Hardware ceiling analysis across Apple M5 Pro, NVIDIA H100 SXM5, and B200 SXM: ridge points, W4A16 vs FP4 Tensor Core bounds, GQA KV capacity, and Goodput SLOs.',
-          essay: 'posts/ai-systems-roofline-playbook.html',
-          essayLabel: 'ENG-000',
-          repo: 'https://github.com/sandeep-alajangi',
-          color: 'var(--sig-bw)',
-        },
+      const COLORS = {
+        kvmesh: 'var(--sig-orange)',
+        infercore: 'var(--sig-compute)',
+        streamledger: 'var(--sig-ok)',
+        meshgrad: 'var(--sig-compute)',
+        roofline: 'var(--sig-bw)',
       };
 
       const nodes = document.querySelectorAll('.cad-node');
-      const specText = document.getElementById('cad-spec-text');
-      const essayLink = document.getElementById('cad-essay-link');
-      const repoLink = document.getElementById('cad-repo-link');
 
-      function select(key) {
-        const info = SUBSYSTEMS[key];
-        if (!info) return;
-        nodes.forEach((n) => {
-          const isMatch = n.getAttribute('data-cad') === key;
-          const box = n.querySelector('.cad-box');
-          if (box) {
-            box.setAttribute('stroke', isMatch ? info.color : 'var(--border-strong)');
-            box.setAttribute('stroke-width', isMatch ? '1.8' : '1.2');
-          }
-        });
-        specText.innerHTML = `<strong>${info.label}:</strong> ${info.text}`;
-        essayLink.href = info.essay;
-        essayLink.textContent = info.essayLabel;
-        repoLink.href = info.repo;
-        const lblSpan = repoLink.querySelector('span');
-        if (lblSpan) lblSpan.textContent = key === 'roofline' ? 'PROFILE' : 'REPO';
-        else repoLink.textContent = key === 'roofline' ? 'PROFILE' : 'REPO';
+      function setHover(node, active) {
+        const key = node.getAttribute('data-cad');
+        const box = node.querySelector('.cad-box');
+        if (!box) return;
+        box.setAttribute('stroke', active ? COLORS[key] || 'var(--sig-orange)' : 'var(--border)');
+        box.setAttribute('stroke-width', active ? '1.6' : '1.2');
+      }
+
+      function jumpToCard(key) {
+        const target = document.getElementById('work-' + key);
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('work-flash');
+        void target.offsetWidth;
+        target.classList.add('work-flash');
+        clearTimeout(target._flashTimer);
+        target._flashTimer = setTimeout(() => target.classList.remove('work-flash'), 1200);
       }
 
       nodes.forEach((n) => {
         const k = n.getAttribute('data-cad');
-        n.addEventListener('click', () => select(k));
-        n.addEventListener('mouseenter', () => select(k));
+        n.addEventListener('mouseenter', () => setHover(n, true));
+        n.addEventListener('mouseleave', () => setHover(n, false));
+        n.addEventListener('focus', () => setHover(n, true));
+        n.addEventListener('blur', () => setHover(n, false));
+        n.addEventListener('click', () => jumpToCard(k));
         n.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            select(k);
+            jumpToCard(k);
           }
         });
       });

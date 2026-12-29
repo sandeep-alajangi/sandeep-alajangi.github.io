@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ENG-001: Building infercore — C++20 LLM Inference from First Principles — Sandeep Alajangi</title>
   <meta name="description" content="Systems monograph on infercore: mmap Safetensors weight views, GQA/RoPE/SwiGLU, online-softmax FlashAttention, Paged KV virtual memory with CoW, Radix prefix caching, and Sarathi chunked prefill scheduling." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="ENG-001: Building infercore — C++20 LLM Inference from First Principles" />
+  <meta property="og:description" content="mmap Safetensors, tiled FlashAttention, Paged KV with CoW, Radix prefix trees, and Sarathi chunked prefill." />
+  <meta property="og:url" content="https://sandeep-alajangi.github.io/posts/infercore-llm-inference-from-scratch.html" />
+  <meta property="og:image" content="https://sandeep-alajangi.github.io/assets/og/eng-001-infercore.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ENG-001: Building infercore — C++20 LLM Inference from First Principles" />
+  <meta name="twitter:description" content="mmap Safetensors, tiled FlashAttention, Paged KV with CoW, Radix prefix trees, and Sarathi chunked prefill." />
+  <meta name="twitter:image" content="https://sandeep-alajangi.github.io/assets/og/eng-001-infercore.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
@@ -16,12 +27,12 @@
     <div class="nav-inner">
       <a class="brand" href="../index.html">
         <span class="brand-stamp">[SA // SYS]</span>
-        <span>SANDEEP ALAJANGI</span>
+        <span class="brand-name">SANDEEP ALAJANGI</span>
       </a>
-      <nav class="nav-links">
-        <a href="../index.html#monographs" class="active">Monographs</a>
-        <a href="../index.html#systems">Systems</a>
-        <a class="ic-link" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>infercore</span></a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="../index.html#work" class="active hide-sm">Work</a>
+        <a href="../index.html#record" class="hide-sm">Record</a>
+        <a class="ic-link" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener" aria-label="infercore repository"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span class="nav-label-sm">infercore</span></a>
         <button class="theme-btn" type="button" data-theme-toggle title="Toggle Paper / Carbon theme (T)"><svg class="ic-dial" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 1.75 A6.25 6.25 0 0 0 8 14.25 Z" fill="currentColor"/></svg><span class="theme-label">CARBON</span></button>
       </nav>
     </div>
@@ -39,12 +50,26 @@
       </p>
       <div class="essay-meta">
         <span>DOC ENG-001 &middot; REV 2.0</span>
-        <span>SANDEEP ALAJANGI</span>
+        <span class="meta-author">SANDEEP ALAJANGI</span>
         <span>18 MIN READ</span>
         <span class="spec-tag sig-compute">3 INTERACTIVE INSTRUMENTS</span>
         <a class="ic-link" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0.5a7.5 7.5 0 0 0-2.37 14.62c.38.07.52-.16.52-.36v-1.28c-2.1.46-2.54-.89-2.54-.89-.34-.88-.84-1.11-.84-1.11-.69-.47.05-.46.05-.46.76.05 1.16.78 1.16.78.67 1.16 1.77.82 2.2.63.07-.49.26-.82.48-1.01-1.68-.19-3.44-.84-3.44-3.73 0-.82.3-1.5.78-2.03-.08-.19-.34-.96.07-2 0 0 .64-.2 2.08.78a7.24 7.24 0 0 1 3.78 0c1.44-.98 2.08-.78 2.08-.78.41 1.04.15 1.81.07 2 .49.53.78 1.21.78 2.03 0 2.9-1.77 3.54-3.45 3.72.27.23.51.7.51 1.41v2.09c0 .2.14.44.52.36A7.5 7.5 0 0 0 8 0.5Z"/></svg><span>GITHUB.COM/SANDEEP-ALAJANGI/INFERCORE</span></a>
       </div>
     </section>
+
+    <details class="toc-mobile" id="toc-mobile">
+      <summary class="toc-mobile-summary">
+        <span class="toc-mobile-left">
+          <span class="toc-mobile-label">Contents</span>
+          <span class="toc-mobile-meta" id="toc-mobile-meta">&middot; Sections</span>
+        </span>
+        <span class="toc-mobile-right">
+          <span class="toc-pct" id="toc-mobile-pct">0%</span>
+          <svg class="toc-mobile-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke-linecap="square"/></svg>
+        </span>
+      </summary>
+      <ul class="toc-mobile-list" id="toc-mobile-list"></ul>
+    </details>
 
     <div class="essay-grid">
       <aside class="toc-rail" aria-label="Section Index">
@@ -186,12 +211,19 @@ class TensorView {
               <h3 class="viz-title">Contiguous Pre-Allocation vs. Paged KV Block Table &amp; Copy-on-Write</h3>
             </div>
             <div class="btn-group">
-              <button class="seg-btn active" id="pkv-add" type="button">+ New Req</button>
+              <button class="seg-btn" id="pkv-add" type="button">+ New Req</button>
               <button class="seg-btn" id="pkv-step" type="button">+ Decode (+10)</button>
               <button class="seg-btn" id="pkv-fork" type="button">Fork Beam (CoW)</button>
               <button class="seg-btn" id="pkv-done" type="button">Complete Oldest</button>
               <button class="seg-btn" id="pkv-reset" type="button">Reset</button>
             </div>
+          </div>
+          <div class="viz-presets">
+            <span>PRESETS</span>
+            <button class="seg-btn active" type="button" data-pkv-preset="baseline" aria-pressed="true">Baseline</button>
+            <button class="seg-btn" type="button" data-pkv-preset="cow_beam" aria-pressed="false">4-Way CoW</button>
+            <button class="seg-btn" type="button" data-pkv-preset="contig_oom" aria-pressed="false">Contig OOM Cliff</button>
+            <button class="seg-btn" type="button" data-pkv-preset="decode_pressure" aria-pressed="false">Pool Pressure</button>
           </div>
           <div class="viz-stage" id="paged-kv-stage"></div>
           <div class="viz-metrics" id="paged-kv-metrics"></div>
@@ -222,13 +254,12 @@ class TensorView {
             </div>
           </div>
           <div class="viz-presets">
-            <span>WORKLOAD TRACE:</span>
-            <button class="seg-btn" type="button" data-radix-preset="agent1">1. Agent Turn 1</button>
-            <button class="seg-btn" type="button" data-radix-preset="agent2">2. Agent Turn 2 (Hit)</button>
-            <button class="seg-btn" type="button" data-radix-preset="rag1">3. RAG Query (Split)</button>
-            <button class="seg-btn" type="button" data-radix-preset="code1">4. Code Task (Split SYS)</button>
-            <button class="seg-btn" type="button" data-radix-preset="evict1">5. New Tenant (LRU Evict)</button>
-            <button class="seg-btn" type="button" id="radix-pin">Toggle Pin</button>
+            <span>PRESETS</span>
+            <button class="seg-btn active" type="button" data-radix-scene="baseline" aria-pressed="true">Baseline</button>
+            <button class="seg-btn" type="button" data-radix-scene="agent_hit" aria-pressed="false">Agent Prefix Hit</button>
+            <button class="seg-btn" type="button" data-radix-scene="rag_split" aria-pressed="false">RAG Edge Split</button>
+            <button class="seg-btn" type="button" data-radix-scene="lru_evict" aria-pressed="false">LRU Leaf Evict</button>
+            <button class="seg-btn" type="button" id="radix-pin" style="margin-left:auto;">Toggle Pin</button>
             <button class="seg-btn" type="button" id="radix-reset">Reset</button>
           </div>
           <div class="viz-stage" id="radix-svg-stage"></div>
@@ -259,6 +290,14 @@ class TensorView {
               <button class="seg-btn" type="button" data-cp-mode="decode_first">Decode-First</button>
               <button class="seg-btn active" type="button" data-cp-mode="chunked">Sarathi Chunked</button>
             </div>
+          </div>
+
+          <div class="viz-presets">
+            <span>PRESETS</span>
+            <button class="seg-btn active" type="button" data-cp-preset="baseline" aria-pressed="true">Baseline</button>
+            <button class="seg-btn" type="button" data-cp-preset="prefill_stall" aria-pressed="false">Prefill Freeze</button>
+            <button class="seg-btn" type="button" data-cp-preset="sarathi_slo" aria-pressed="false">Sarathi C=256</button>
+            <button class="seg-btn" type="button" data-cp-preset="prompt_burst" aria-pressed="false">6K Prompt Burst</button>
           </div>
 
           <div class="viz-controls">

@@ -711,15 +711,21 @@
       noteEl.innerHTML = `<strong>Hardware Model (${res.hw.name}, ${Math.round(res.eff * 100)}% sustained efficiency):</strong> ${res.hw.note} W4A16 weights occupy 0.5625 B/param (INT4 + g32 FP16 scales) and dequantize into FP16 activations, capping matmuls at the FP16 Tensor Core ceiling. Hollow red dots along the amber batch sweep (B = 1&rarr;256) mark batch sizes exceeding 85% of a single chip's GiB capacity.${probeNote}`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-rf-preset]');
+    }
+
     // Bind segmented switches
     root.querySelectorAll('[data-rf-hw]').forEach((btn) =>
       btn.addEventListener('click', () => {
+        clearPreset();
         state.hw = btn.getAttribute('data-rf-hw');
         draw();
       })
     );
     root.querySelectorAll('[data-rf-model]').forEach((btn) =>
       btn.addEventListener('click', () => {
+        clearPreset();
         state.model = btn.getAttribute('data-rf-model');
         draw();
       })
@@ -727,12 +733,14 @@
     root.querySelectorAll('[data-rf-prec]').forEach((btn) =>
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
+        clearPreset();
         state.prec = btn.getAttribute('data-rf-prec');
         draw();
       })
     );
     root.querySelectorAll('[data-rf-eff]').forEach((btn) =>
       btn.addEventListener('click', () => {
+        clearPreset();
         state.eff = parseFloat(btn.getAttribute('data-rf-eff'));
         draw();
       })
@@ -749,16 +757,19 @@
       btn.addEventListener('click', () => {
         const p = PRESETS[btn.getAttribute('data-rf-preset')];
         if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-rf-preset]', btn);
         Object.assign(state, p);
         draw();
       })
     );
 
     batchRange.addEventListener('input', () => {
+      clearPreset();
       state.batchIdx = parseInt(batchRange.value, 10);
       draw();
     });
     ctxRange.addEventListener('input', () => {
+      clearPreset();
       state.ctxIdx = parseInt(ctxRange.value, 10);
       draw();
     });

@@ -378,11 +378,63 @@
       logEl.innerHTML = `<strong>ALLOCATOR LOG:</strong> ${lastLog}`;
     }
 
-    document.getElementById('pkv-add').addEventListener('click', () => addRequest());
-    document.getElementById('pkv-step').addEventListener('click', stepDecode);
-    document.getElementById('pkv-fork').addEventListener('click', forkCoW);
-    document.getElementById('pkv-done').addEventListener('click', completeOldest);
-    document.getElementById('pkv-reset').addEventListener('click', reset);
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-pkv-preset]');
+    }
+
+    function applyPkvPreset(key) {
+      reset();
+      if (key === 'cow_beam') {
+        forkCoW();
+        forkCoW();
+        forkCoW();
+        lastLog = 'Preset 4-Way CoW: forked 3 parallel beams sharing physical prompt blocks at zero copy cost.';
+        render();
+      } else if (key === 'contig_oom') {
+        addRequest(34);
+        addRequest(28);
+        addRequest(44);
+        lastLog = 'Preset Contig OOM Cliff: 5th request admitted smoothly by Paged KV while contiguous pre-allocation OOMs.';
+        render();
+      } else if (key === 'decode_pressure') {
+        addRequest(46);
+        addRequest(40);
+        forkCoW();
+        stepDecode();
+        stepDecode();
+        lastLog = 'Preset Pool Pressure: active CoW split + decode growth across 5 requests with <10% internal waste.';
+        render();
+      }
+    }
+
+    root.querySelectorAll('[data-pkv-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-pkv-preset]', btn);
+        applyPkvPreset(btn.getAttribute('data-pkv-preset'));
+      });
+    });
+
+    document.getElementById('pkv-add').addEventListener('click', () => {
+      clearPreset();
+      addRequest();
+    });
+    document.getElementById('pkv-step').addEventListener('click', () => {
+      clearPreset();
+      stepDecode();
+    });
+    document.getElementById('pkv-fork').addEventListener('click', () => {
+      clearPreset();
+      forkCoW();
+    });
+    document.getElementById('pkv-done').addEventListener('click', () => {
+      clearPreset();
+      completeOldest();
+    });
+    document.getElementById('pkv-reset').addEventListener('click', () => {
+      const baseBtn = root.querySelector('[data-pkv-preset="baseline"]');
+      if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-pkv-preset]', baseBtn);
+      reset();
+    });
 
     reset();
   }
@@ -686,16 +738,55 @@
       logEl.innerHTML = lastEvent;
     }
 
-    root.querySelectorAll('[data-radix-preset]').forEach((btn) => {
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-radix-scene]');
+    }
+
+    function applyRadixScene(scene) {
+      const capInput = document.getElementById('radix-cap');
+      if (scene === 'baseline') {
+        capacityBlocks = 12;
+        if (capInput) capInput.value = '12';
+        reset();
+      } else if (scene === 'agent_hit') {
+        capacityBlocks = 12;
+        if (capInput) capInput.value = '12';
+        reset();
+        insertSequence(PRESETS.agent2.tokens, PRESETS.agent2.label);
+      } else if (scene === 'rag_split') {
+        capacityBlocks = 12;
+        if (capInput) capInput.value = '12';
+        reset();
+        insertSequence(PRESETS.agent2.tokens, PRESETS.agent2.label);
+        insertSequence(PRESETS.rag1.tokens, PRESETS.rag1.label);
+        insertSequence(PRESETS.code1.tokens, PRESETS.code1.label);
+      } else if (scene === 'lru_evict') {
+        capacityBlocks = 8;
+        if (capInput) capInput.value = '8';
+        reset();
+        insertSequence(PRESETS.rag1.tokens, PRESETS.rag1.label);
+        insertSequence(PRESETS.evict1.tokens, PRESETS.evict1.label);
+      }
+    }
+
+    root.querySelectorAll('[data-radix-scene]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const p = PRESETS[btn.getAttribute('data-radix-preset')];
-        if (p) insertSequence(p.tokens, p.label);
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-radix-scene]', btn);
+        applyRadixScene(btn.getAttribute('data-radix-scene'));
       });
     });
 
-    document.getElementById('radix-pin').addEventListener('click', togglePinFirstChild);
-    document.getElementById('radix-reset').addEventListener('click', reset);
+    document.getElementById('radix-pin').addEventListener('click', () => {
+      clearPreset();
+      togglePinFirstChild();
+    });
+    document.getElementById('radix-reset').addEventListener('click', () => {
+      const baseBtn = root.querySelector('[data-radix-scene="baseline"]');
+      if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-radix-scene]', baseBtn);
+      applyRadixScene('baseline');
+    });
     document.getElementById('radix-cap').addEventListener('input', (e) => {
+      clearPreset();
       capacityBlocks = parseInt(e.target.value, 10);
       evictLRUIfNeeded();
       render();
@@ -1105,8 +1196,36 @@
             : `<strong>Decode-First Starvation:</strong> Deferring prefill inflates incoming TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> while still spiking Track 02 ITL once the monolithic prefill executes.`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-cp-preset]');
+    }
+
+    const CP_PRESETS = {
+      baseline:      { mode: 'chunked',       chunk: 512, prompt: 3072, batch: 8 },
+      prefill_stall: { mode: 'prefill_first', chunk: 512, prompt: 4096, batch: 12 },
+      sarathi_slo:   { mode: 'chunked',       chunk: 256, prompt: 4096, batch: 12 },
+      prompt_burst:  { mode: 'chunked',       chunk: 384, prompt: 6144, batch: 16 },
+    };
+
+    root.querySelectorAll('[data-cp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = CP_PRESETS[btn.getAttribute('data-cp-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-cp-preset]', btn);
+        mode = p.mode;
+        root.querySelectorAll('[data-cp-mode]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-cp-mode') === mode)
+        );
+        chunkSlider.value = String(p.chunk);
+        promptSlider.value = String(p.prompt);
+        batchSlider.value = String(p.batch);
+        draw();
+      });
+    });
+
     root.querySelectorAll('[data-cp-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-cp-mode]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         mode = btn.getAttribute('data-cp-mode');
@@ -1124,7 +1243,12 @@
       draw();
     });
 
-    [chunkSlider, promptSlider, batchSlider].forEach((el) => el.addEventListener('input', draw));
+    [chunkSlider, promptSlider, batchSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        draw();
+      })
+    );
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();

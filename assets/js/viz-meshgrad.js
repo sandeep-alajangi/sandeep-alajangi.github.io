@@ -287,10 +287,14 @@
       footEl.innerHTML = `<strong>Alpha-Beta Selection Policy (N = ${N}, &beta; = ${bwGBs} GB/s, &alpha; = ${alphaUs.toFixed(1)} &mu;s):</strong> Ring-AllReduce pays linear hop latency 2(<em>N</em>&minus;1)&alpha; = ${fmtTimeUs(2 * (N - 1) * alphaUs)}, which dominates small gradient buckets and high rank counts. Switching to Rabenseifner Halving&ndash;Doubling below <em>M</em><sup>*</sup> cuts latency steps to 2 log<sub>2</sub>(<em>N</em>)&alpha; = ${fmtTimeUs(2 * log2N * alphaUs)}, while Ring dominates large multi-rail gradient buckets above <em>M</em><sup>*</sup>.`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-cl-preset]');
+    }
+
     const PRESETS = {
-      nvlink8:  { r: 2, bw: 450, lat: 1.5, msg: 6 },  // 8 GPUs, 450 GB/s NVLink, 1.5us
-      ib64:     { r: 5, bw: 50,  lat: 4.5, msg: 7 },  // 64 GPUs, 50 GB/s IB NDR
-      mega1024: { r: 9, bw: 50,  lat: 6.0, msg: 6 },  // 1024 GPUs, 50 GB/s IB
+      ib64:     { r: 5, bw: 50,  lat: 4.5, msg: 6 },  // Baseline: 64 GPUs, 50 GB/s IB NDR
+      nvlink8:  { r: 2, bw: 450, lat: 1.5, msg: 8 },  // 8 GPUs, 450 GB/s NVLink, 64 MiB (Ring wins)
+      mega1024: { r: 9, bw: 50,  lat: 6.0, msg: 6 },  // 1024 GPUs, 50 GB/s IB (RHD wins 13x)
       eth100g:  { r: 4, bw: 12.5,lat: 14.0,msg: 5 },  // 32 GPUs, 100GbE
     };
 
@@ -298,6 +302,7 @@
       btn.addEventListener('click', () => {
         const p = PRESETS[btn.getAttribute('data-cl-preset')];
         if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-cl-preset]', btn);
         ranksSlider.value = String(p.r);
         bwSlider.value = String(p.bw);
         latSlider.value = String(p.lat);
@@ -316,7 +321,12 @@
       draw();
     });
 
-    [ranksSlider, bwSlider, latSlider, msgSlider].forEach((el) => el.addEventListener('input', draw));
+    [ranksSlider, bwSlider, latSlider, msgSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        draw();
+      })
+    );
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();
@@ -668,8 +678,43 @@
       footEl.innerHTML = `<strong>Why 1F1B + Async FSDP Governs Large-Scale Training MFU:</strong> Keeping <em>M</em> &ge; 4<em>P</em> compresses the pipeline bubble below 20% while 1F1B caps peak saved activations at <em>P</em> instead of <em>M</em> (${actSavings.toFixed(1)}&times; activation memory reduction). Prefetching FSDP <code>AllGather</code> one layer ahead hides parameter assembly underneath compute whenever communication time remains below layer compute time.`;
     }
 
+    function clearPreset() {
+      if (window.VizPresetUI) window.VizPresetUI.clear(root, '[data-pf-preset]');
+    }
+
+    const PF_PRESETS = {
+      baseline:   { sched: '1f1b',  P: 4, overlap: true,  mb: 16, comm: 65 },
+      gpipe_wall: { sched: 'gpipe', P: 8, overlap: true,  mb: 32, comm: 65 },
+      blocking:   { sched: '1f1b',  P: 4, overlap: false, mb: 16, comm: 120 },
+      low_bubble: { sched: '1f1b',  P: 4, overlap: true,  mb: 32, comm: 40 },
+    };
+
+    root.querySelectorAll('[data-pf-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PF_PRESETS[btn.getAttribute('data-pf-preset')];
+        if (!p) return;
+        if (window.VizPresetUI) window.VizPresetUI.setActive(root, '[data-pf-preset]', btn);
+        sched = p.sched;
+        P = p.P;
+        fsdpOverlap = p.overlap;
+        root.querySelectorAll('[data-pf-sched]').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-pf-sched') === sched)
+        );
+        root.querySelectorAll('[data-pf-p]').forEach((b) =>
+          b.classList.toggle('active', parseInt(b.getAttribute('data-pf-p'), 10) === P)
+        );
+        root.querySelectorAll('[data-pf-overlap]').forEach((b) =>
+          b.classList.toggle('active', (b.getAttribute('data-pf-overlap') === 'on') === fsdpOverlap)
+        );
+        mbSlider.value = String(p.mb);
+        commSlider.value = String(p.comm);
+        draw();
+      });
+    });
+
     root.querySelectorAll('[data-pf-p]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-pf-p]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         P = parseInt(btn.getAttribute('data-pf-p'), 10);
@@ -679,6 +724,7 @@
 
     root.querySelectorAll('[data-pf-sched]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-pf-sched]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         sched = btn.getAttribute('data-pf-sched');
@@ -688,6 +734,7 @@
 
     root.querySelectorAll('[data-pf-overlap]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearPreset();
         root.querySelectorAll('[data-pf-overlap]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         fsdpOverlap = btn.getAttribute('data-pf-overlap') === 'on';
@@ -705,7 +752,12 @@
       draw();
     });
 
-    [mbSlider, commSlider].forEach((el) => el.addEventListener('input', draw));
+    [mbSlider, commSlider].forEach((el) =>
+      el.addEventListener('input', () => {
+        clearPreset();
+        draw();
+      })
+    );
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();
