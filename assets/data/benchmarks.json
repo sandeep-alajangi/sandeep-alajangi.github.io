@@ -1,34 +1,34 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "last_updated": "2026-12-29",
   "hardware_profile": "Apple M5 Pro · 18-core CPU · 20-core Metal 4 GPU · 48 GiB Unified Memory · macOS arm64",
-  "policy": "All figures verbatim from verified benchmarks/results/summary.json runs on Apple M5 Pro. Analytical/simulated sweeps are explicitly tagged.",
+  "policy": "All measured figures verbatim from verified benchmarks/results/*.json runs on Apple M5 Pro. Analytical/simulated sweeps are explicitly tagged.",
   "projects": {
     "infercore": {
       "repo": "https://github.com/sandeep-alajangi/infercore",
       "status": "verified_m5_pro",
-      "source_artifact": "infercore/benchmarks/results/summary.json",
+      "source_artifact": "infercore/benchmarks/results/summary.json + qwen7b_summary.json",
       "metrics": [
         {
-          "id": "qwen_decode_tok_s",
-          "label": "Qwen2.5-1.5B INT8 Decode",
-          "measured": "43.7",
-          "unit": "tok/s",
-          "analytical_note": "22.9 ms TPOT (AMX/NEON); FP16 38.0 tok/s, INT4 40.0 tok/s; 203.0 tok/s AMX prefill; 5.47 ms mmap; PyTorch cos 1.0000"
+          "id": "qwen15b_batched_metal",
+          "label": "Qwen2.5-1.5B Batched Metal",
+          "measured": "139.0",
+          "unit": "tok/s (INT4)",
+          "analytical_note": "7.20 ms TPOT single-cmdbuf Metal (9.85x vs per-op sync); INT8 93.9 tok/s (163 GB/s), FP16 55.4 tok/s (171 GB/s); PyTorch cos 1.0000"
         },
         {
-          "id": "flash_attn_speedup",
-          "label": "Tiled FlashAttention (S=512)",
-          "measured": "13.7",
-          "unit": "x Metal",
-          "analytical_note": "3.79 ms Metal GPU vs 51.74 ms naive (CPU NEON 2.97 ms, 17.4x); 213.7 GB/s F16 NEON GEMV"
+          "id": "qwen7b_batched_metal",
+          "label": "Qwen2.5-7B Batched Metal",
+          "measured": "49.0",
+          "unit": "tok/s (INT4)",
+          "analytical_note": "7.6B 4-shard mmap 8.69 ms; INT4 20.4 ms TPOT (216.6 GB/s), INT8 30.8 tok/s (244.9 GB/s), FP16 18.5 tok/s @ 262.3 GB/s (85% LPDDR5X peak)"
         },
         {
           "id": "paged_kv_waste",
           "label": "Paged KV Waste / 8-Way CoW",
           "measured": "2.67%",
           "unit": "(-83.1% CoW)",
-          "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 23 vs 136 blocks under 8-way CoW"
+          "analytical_note": "2.67% internal / 0.0% external waste vs 47.96% static pre-alloc; 13.7x tiled Metal FlashAttention (S=512)"
         },
         {
           "id": "radix_sarathi",
@@ -42,27 +42,27 @@
     "kvmesh": {
       "repo": "https://github.com/sandeep-alajangi/kvmesh",
       "status": "verified_m5_pro",
-      "source_artifact": "kvmesh/benchmarks/results/summary.json",
+      "source_artifact": "kvmesh/benchmarks/results/e2e_infercore_disagg.json + summary.json",
       "metrics": [
+        {
+          "id": "e2e_2proc_disagg",
+          "label": "2-Proc Qwen-1.5B P->D E2E",
+          "measured": "4.32x",
+          "unit": "vs coloc F16",
+          "analytical_note": "Real 2-process Qwen2.5-1.5B: 16/16 bit-exact tokens, 0.0000 logit diff, 90.7% 28-layer overlap (0.15 ms exposed), 1.35x vs coloc AMX"
+        },
         {
           "id": "shm_zero_copy_gbps",
           "label": "Zero-Copy POSIX SHM BW",
           "measured": "41.95",
           "unit": "GB/s",
-          "analytical_note": "16.9 us P50 / 37.2 us P99 (2 MiB frame); 4-stream kqueue TCP 6.69 GB/s; 0 lost responses in worker-kill chaos"
-        },
-        {
-          "id": "pipeline_overlap_pct",
-          "label": "Layer-Wise P->D Overlap",
-          "measured": "96.1",
-          "unit": "% hidden",
-          "analytical_note": "Qwen2.5-1.5B (28L): exposed transfer cut 39.66->1.55 ms (-37.4% TTFT); saturation fallback cuts 92.4->5.76 ms"
+          "analytical_note": "16.9 us P50 / 37.2 us P99 (2 MiB frame); 96.1% 28L pipeline overlap (-37.4% TTFT); 0 lost responses in worker-kill chaos"
         },
         {
           "id": "sidecar_dedup_ratio",
           "label": "Lock-Free Sidecar Dedup",
-          "measured": "2,500",
-          "unit": "x (0.22% OH)",
+          "measured": "2,500x",
+          "unit": "(0.22% OH)",
           "analytical_note": "15.05M events/s ingestion, 1.8 ns SPSC push/pop, 2,000x byte compression, 0.217% hot-path overhead"
         },
         {
@@ -77,14 +77,21 @@
     "streamledger": {
       "repo": "https://github.com/sandeep-alajangi/streamledger",
       "status": "verified_m5_pro",
-      "source_artifact": "streamledger/benchmarks/results/summary.json",
+      "source_artifact": "streamledger/benchmarks/results/scale_stress_100m.json + summary.json",
       "metrics": [
         {
-          "id": "arrow_zero_copy_gbps",
-          "label": "Arrow C ABI Ingest (Py)",
-          "measured": "29.75",
-          "unit": "GB/s (3.94x)",
-          "analytical_note": "3.94x vs naive Python 7.56 GB/s; C++ mmap 15.07 GB/s (2.20x vs buffered); PyTorch pointer equality verified"
+          "id": "out_of_core_8gib_mmap",
+          "label": "8 GiB Out-of-Core Arrow",
+          "measured": "86.62",
+          "unit": "GiB/s (16T)",
+          "analytical_note": "8.0 GiB corpus mmap zero-copy; fused pipeline 39.94 GiB/s (+79.1 MiB phys RAM); cold NVMe nocache 54.8 GiB/s (8T)"
+        },
+        {
+          "id": "combiner_100m_stress",
+          "label": "100M Lineage 3-Ph Combiner",
+          "measured": "545.3M",
+          "unit": "ev/s (27.1x)",
+          "analytical_note": "100M events reduced in 183.4 ms (16T) vs 5,144 ms naive sort; 1,000x dedup; 2,500-shard Merkle verified & tamper-tested in 4.3 ms"
         },
         {
           "id": "dag_fusion_gbps",
@@ -98,14 +105,7 @@
           "label": "Warm-Start / MPS Training",
           "measured": "402.6",
           "unit": "steps/s",
-          "analytical_note": "C++ warm-start 1,967x first batch (14.6 ms->7.4 us); MPS 3.85x vs PyTorch nw=4 cold (82.7% accel util)"
-        },
-        {
-          "id": "lineage_combiner",
-          "label": "Lineage Dedup / 3-Ph Comb",
-          "measured": "1,000x",
-          "unit": "(25.0x comb)",
-          "analytical_note": "10M->10K edges; 3-phase combiner 418.0->16.7 ms; Merkle tamper detection & 100% stall attribution verified"
+          "analytical_note": "C++ warm-start 1,967x first batch (14.6 ms->7.4 us); PyTorch MPS 3.85x vs nw=4 cold (82.7% accel util, 100% stall attribution)"
         }
       ]
     },

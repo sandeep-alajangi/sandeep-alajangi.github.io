@@ -16,11 +16,20 @@
       : 'light';
   }
 
+  const DIAL_SVG =
+    '<svg class="ic-dial" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 1.75 A6.25 6.25 0 0 0 8 14.25 Z" fill="currentColor"/></svg>';
+
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
+    const label = theme === 'dark' ? 'PAPER' : 'CARBON';
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-      btn.textContent = theme === 'dark' ? 'PAPER' : 'CARBON';
+      let span = btn.querySelector('.theme-label');
+      if (!span) {
+        btn.innerHTML = `${DIAL_SVG}<span class="theme-label">${label}</span>`;
+      } else {
+        span.textContent = label;
+      }
       btn.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light paper' : 'dark carbon'} theme`);
     });
     window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
@@ -501,30 +510,30 @@
         </div>
         <div class="inferz-tracks">
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>INFERCORE // QWEN2.5-1.5B INT8</span><span style="color:var(--sig-ok);">43.7 TOK/S</span></div>
+            <div class="inferz-track-head"><span>INFERCORE // METAL BATCHED INT4</span><span style="color:var(--sig-ok);">139.0 / 49.0 TOK/S</span></div>
             <div class="inferz-wf">
-              <div class="inferz-seg" style="width:18%;background:var(--sig-compute);" title="mmap &amp; dispatch"></div>
-              <div class="inferz-seg" style="width:54%;background:var(--sig-bw);" title="AMX/NEON GEMV + Attn (22.9 ms TPOT)"></div>
-              <div class="inferz-seg" style="width:28%;background:var(--sig-ok);" title="Paged KV + Radix (3.13 us/op)"></div>
+              <div class="inferz-seg" style="width:14%;background:var(--sig-compute);" title="mmap &amp; cmdbuf dispatch"></div>
+              <div class="inferz-seg" style="width:62%;background:var(--sig-bw);" title="Qwen2.5-1.5B 7.2ms / 7B 20.4ms TPOT"></div>
+              <div class="inferz-seg" style="width:24%;background:var(--sig-ok);" title="262.3 GB/s FP16 7B (85% peak)"></div>
             </div>
-            <div class="inferz-sub">22.9 ms TPOT &middot; 5.47 ms mmap &middot; 213.7 GB/s F16 GEMV &middot; PyTorch cos 1.0000</div>
+            <div class="inferz-sub">1.5B 139.0 tok/s (9.85&times;) &middot; 7B 49.0 tok/s INT4 / 262.3 GB/s FP16 &middot; PyTorch cos 1.0000</div>
           </div>
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>KVMESH // LAYER-WISE P&rarr;D (28L)</span><span style="color:var(--sig-ok);">96.1% OVERLAP</span></div>
+            <div class="inferz-track-head"><span>KVMESH // 2-PROC QWEN-1.5B P&rarr;D</span><span style="color:var(--sig-ok);">4.32&times; / 90.7% OVERLAP</span></div>
             <div class="inferz-wf">
-              <div class="inferz-seg" style="width:94%;background:var(--sig-compute);" title="Prefill compute overlapped with POSIX SHM 41.95 GB/s"></div>
-              <div class="inferz-seg" style="width:6%;background:var(--sig-orange);" title="1.55 ms exposed final layer"></div>
+              <div class="inferz-seg" style="width:91%;background:var(--sig-compute);" title="28L real prefill overlapped with POSIX SHM 41.95 GB/s"></div>
+              <div class="inferz-seg" style="width:9%;background:var(--sig-orange);" title="0.15 ms exposed final layer"></div>
             </div>
-            <div class="inferz-sub">Exposed xfer 39.66 &rarr; 1.55 ms (&minus;37.4% TTFT) &middot; Sidecar 2,500&times; dedup (0.22% OH)</div>
+            <div class="inferz-sub">16/16 bit-exact tokens (0.0000 logit diff) &middot; 1.35&times; vs AMX &middot; Sidecar 2,500&times; dedup</div>
           </div>
           <div class="inferz-track">
-            <div class="inferz-track-head"><span>STREAMLEDGER // MPS + ARROW ABI</span><span style="color:var(--sig-ok);">82.7% UTIL</span></div>
+            <div class="inferz-track-head"><span>STREAMLEDGER // 8 GiB + 100M STRESS</span><span style="color:var(--sig-ok);">86.62 GiB/S</span></div>
             <div class="inferz-wf">
-              <div class="inferz-seg" style="width:16%;background:var(--sig-bw);" title="H2D copy 0.39 ms"></div>
-              <div class="inferz-seg" style="width:82%;background:var(--sig-ok);" title="MPS compute 2.05 ms"></div>
-              <div class="inferz-seg" style="width:2%;background:var(--sig-orange);" title="Queue wait 0.04 ms"></div>
+              <div class="inferz-seg" style="width:16%;background:var(--sig-bw);" title="100M combiner 183.4 ms (545.3M ev/s)"></div>
+              <div class="inferz-seg" style="width:82%;background:var(--sig-ok);" title="8 GiB Arrow mmap 86.62 GiB/s &amp; fused 39.94 GiB/s"></div>
+              <div class="inferz-seg" style="width:2%;background:var(--sig-orange);" title="+79.1 MiB phys RAM"></div>
             </div>
-            <div class="inferz-sub">402.6 steps/s &middot; 29.75 GB/s Arrow Py &middot; 73.69 GB/s fused C++ (0 B intermediate)</div>
+            <div class="inferz-sub">545.3M ev/s combiner (27.1&times;) &middot; 39.94 GiB/s fused (+79 MiB RAM) &middot; 402.6 steps/s MPS</div>
           </div>
         </div>
       </div>
@@ -589,12 +598,10 @@
       },
       {
         group: 'ACTIONS',
-        title: 'Copy Contact Email (alajangi.sandeep@gmail.com)',
-        sub: 'CLIPBOARD',
-        kw: 'email contact copy mail',
-        run: () => {
-          navigator.clipboard?.writeText('alajangi.sandeep@gmail.com');
-        },
+        title: 'Connect on LinkedIn',
+        sub: 'PROFILE',
+        kw: 'linkedin contact message connect profile network',
+        run: () => window.open('https://www.linkedin.com/in/sandeep-alajangi-8369282b/', '_blank', 'noopener'),
       },
     ];
 
@@ -732,10 +739,32 @@
     });
   }
 
+  function initSfoClock() {
+    const el = document.getElementById('sfo-clock');
+    if (!el) return;
+    function updateClock() {
+      try {
+        const now = new Date();
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        });
+        el.textContent = `SFO · ${fmt.format(now)} PT`;
+      } catch (_) {
+        el.textContent = 'SFO · PT';
+      }
+    }
+    updateClock();
+    setInterval(updateClock, 60000);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getPreferredTheme());
     initThemeToggle();
     initLiveTelemetry();
+    initSfoClock();
     initReadingProgress();
     initTOC();
     initCopyCode();

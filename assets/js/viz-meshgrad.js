@@ -56,7 +56,7 @@
 
       ranksVal.textContent = `N = ${N} RANKS`;
       bwVal.textContent = `${bwGBs} GB/s`;
-      latVal.textContent = `${alphaUs.toFixed(1)} \u00b5s`;
+      latVal.innerHTML = `${alphaUs.toFixed(1)} <span style="text-transform:none;">&mu;s</span>`;
       msgVal.textContent = fmtBytes(activeBytes);
 
       // Hockney alpha-beta completion time models (returns microseconds)

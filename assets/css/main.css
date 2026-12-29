@@ -2017,3 +2017,78 @@ tr:last-child td {
   color: #ffffff;
 }
 
+/* ==========================================================================
+   HARDWARE-ENGRAVED MONOCHROME ICONOGRAPHY & SFO TELEMETRY CLOCK
+   ========================================================================== */
+.ic-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 80ms linear, border-color 80ms linear;
+}
+
+.btn.ic-link {
+  gap: 7px;
+}
+
+.ic {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  transition: color 80ms linear;
+}
+
+.btn .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.ic-dial {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  transition: color 80ms linear;
+}
+
+.ic-reticle {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  transition: color 80ms linear;
+}
+
+.ic-link:hover .ic,
+.ic-link:focus-visible .ic,
+.ic-link:hover .ic-reticle,
+.ic-link:focus-visible .ic-reticle,
+.theme-btn:hover .ic-dial,
+.theme-btn:focus-visible .ic-dial {
+  color: var(--sig-orange);
+}
+
+.btn-primary .ic,
+.btn-primary .ic-reticle,
+.btn-primary:hover .ic,
+.btn-primary:hover .ic-reticle {
+  color: currentColor;
+}
+
+.sfo-clock-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sfo-dot {
+  width: 5px;
+  height: 5px;
+  display: inline-block;
+  background: var(--sig-ok);
+  flex-shrink: 0;
+}
+
+
