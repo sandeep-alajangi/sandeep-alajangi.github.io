@@ -108,6 +108,41 @@
           "analytical_note": "10M->10K edges; 3-phase combiner 418.0->16.7 ms; Merkle tamper detection & 100% stall attribution verified"
         }
       ]
+    },
+    "meshgrad": {
+      "repo": "https://github.com/sandeep-alajangi/meshgrad",
+      "status": "pending_hardware_run",
+      "source_artifact": "meshgrad/benchmarks/results/summary.json",
+      "metrics": [
+        {
+          "id": "ring_allreduce_busbw",
+          "label": "Ring-AllReduce Bus BW",
+          "measured": null,
+          "unit": "GB/s",
+          "analytical_note": "Bandwidth-optimal 2*(N-1)/N * M / T above alpha-beta crossover M*"
+        },
+        {
+          "id": "rhd_latency_speedup",
+          "label": "Rabenseifner RHD Small-Msg",
+          "measured": null,
+          "unit": "x vs Ring",
+          "analytical_note": "Cuts latency hops from 2(N-1) to 2*log2(N) for small gradient buckets"
+        },
+        {
+          "id": "pipeline_1f1b_bubble",
+          "label": "1F1B Bubble & Act Memory",
+          "measured": null,
+          "unit": "% bubble",
+          "analytical_note": "Exact bubble (P-1)/(M+P-1) with P-bounded activation memory vs GPipe M"
+        },
+        {
+          "id": "async_ckpt_stall_ms",
+          "label": "Async Double-Buf Ckpt Stall",
+          "measured": null,
+          "unit": "ms",
+          "analytical_note": "Pinned host snapshot overlaps NVMe/object serialization to keep ETTR > 97%"
+        }
+      ]
     }
   }
 }

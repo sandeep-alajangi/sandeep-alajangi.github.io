@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" data-asset-root="../">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENG-004: Building meshgrad — Distributed Training Collectives, 3D Parallelism &amp; Async Checkpointing — Sandeep Alajangi</title>
+  <meta name="description" content="Systems monograph on meshgrad: alpha-beta collective communications (Ring-AllReduce, Rabenseifner Halving-Doubling, Tree Broadcast, MoE All-to-All), 1F1B pipeline schedules, FSDP comm-compute overlap, and asynchronous checkpointing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-stamp">[SA // SYS]</span>
+        <span>SANDEEP ALAJANGI</span>
+      </a>
+      <nav class="nav-links">
+        <a href="../index.html#monographs" class="active">Monographs</a>
+        <a href="../index.html#systems">Systems</a>
+        <a href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener">meshgrad &nearr;</a>
+        <button class="theme-btn" type="button" data-theme-toggle>CARBON</button>
+      </nav>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="page-frame">
+    <section class="essay-hero">
+      <div class="breadcrumb">
+        <a href="../index.html">INDEX</a> <span>/</span> <span>ENG-004</span> <span>/</span> <span>MESHGRAD</span>
+      </div>
+      <h1>Building <code>meshgrad</code>: Distributed Training Collectives, 3D Parallelism &amp; Async Checkpointing</h1>
+      <p class="essay-subtitle">
+        Deriving the exact Hockney &alpha;&ndash;&beta; crossover between Ring-AllReduce and Rabenseifner Halving&ndash;Doubling, minimizing 1F1B pipeline bubbles alongside overlapped FSDP parameter sharding, and eliminating checkpoint-stall downtime across large training fleets.
+      </p>
+      <div class="essay-meta">
+        <span>DOC ENG-004 &middot; REV 1.0</span>
+        <span>SANDEEP ALAJANGI</span>
+        <span>18 MIN READ</span>
+        <span class="spec-tag sig-compute">2 INTERACTIVE INSTRUMENTS</span>
+        <a href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener">GITHUB.COM/SANDEEP-ALAJANGI/MESHGRAD &nearr;</a>
+      </div>
+    </section>
+
+    <div class="essay-grid">
+      <aside class="toc-rail" aria-label="Section Index">
+        <div class="toc-header">
+          <span>INDEX</span>
+          <span class="toc-pct" id="toc-pct">0%</span>
+        </div>
+        <ul class="toc-list" id="toc-list"></ul>
+        <div class="toc-repo-box">
+          <p>C++20 miniCCL collectives engine, 1F1B/FSDP simulator, and async checkpointing runtime.</p>
+          <a class="btn btn-primary btn-sm" style="width:100%;justify-content:center;" href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener">meshgrad Repo &nearr;</a>
+        </div>
+      </aside>
+
+      <article class="monograph-stream">
+        <h2>1. Why Training Fleets Collapse from 85% to 35% MFU</h2>
+        <p>
+          Scaling a 70B-parameter training run from 8 accelerators to 1,024 accelerators exposes three sequential tax cliffs that wipe out single-chip compute efficiency. First, running Ring-AllReduce on small gradient buckets across 1,024 ranks pays $2(N-1)\alpha = 2{,}046$ serial hop latencies per collective—turning microseconds of link latency into multi-millisecond stalls. Second, naive pipeline parallelism leaves up to half the fleet idle inside startup/flush bubbles while buffering $M$ full microbatches of activations in HBM. Third, synchronous multi-terabyte checkpoints freeze every accelerator simultaneously for minutes every hour.
+        </p>
+        <aside class="sidenote">
+          <strong>Clean-Room miniCCL</strong>
+          <a href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener"><code>meshgrad</code></a> implements a clean-room C++20 collective communications engine (<code>include/meshgrad/miniccl.hpp</code>), 3D parallelism scheduler (DP/FSDP + TP + 1F1B PP), and double-buffered asynchronous checkpointer.
+        </aside>
+        <p>
+          Closing the gap between theoretical silicon FLOPs and sustained fleet Model FLOPs Utilization (MFU) requires treating communication topology, microbatch scheduling, and failure recovery as one coupled performance equation.
+        </p>
+
+        <h2>2. Hockney &alpha;&ndash;&beta; Collectives &amp; The Crossover Size <span style="white-space:nowrap;">(<em>M</em><sup>*</sup>)</span></h2>
+        <p>
+          Under the Hockney point-to-point transport model, sending $b$ bytes across a link with per-message startup latency $\alpha$ and unidirectional bandwidth $\beta$ takes $t(b) = \alpha + b / \beta$. Applying this model across $N$ ranks and total tensor payload $M$ yields exact completion times for the four workhorse primitives of distributed training:
+        </p>
+        <div class="math-block" data-eq="1">
+          $$T_{\text{ring}}(M, N) = 2(N - 1)\alpha + 2\frac{N - 1}{N}\frac{M}{\beta}, \qquad T_{\text{rhd}}(M, N) = 2\log_2(N)\alpha + 2\kappa\frac{N - 1}{N}\frac{M}{\beta}$$
+        </div>
+        <div class="math-block" data-eq="2">
+          $$T_{\text{bcast}}(M, N) = \log_2(N)\!\left(\alpha + \frac{M}{\beta}\right), \qquad T_{\text{all2all}}(M, N) = (N - 1)\alpha + \frac{N - 1}{N}\frac{M}{\beta}$$
+        </div>
+        <aside class="sidenote">
+          <strong>Why NCCL &amp; miniCCL Switch Algorithms</strong>
+          Ring-AllReduce saturates bisection bandwidth cleanly at large $M$, whereas Rabenseifner Halving&ndash;Doubling avoids $O(N)$ latency hops for small gradients and high rank counts. Switching at crossover $M^*$ dominates both single-algorithm baselines.
+        </aside>
+        <p>
+          Notice the structural tradeoff encoded in Equation (1): Ring-AllReduce achieves optimal bus bandwidth $2\frac{N-1}{N}\frac{M}{\beta}$ with strictly nearest-neighbor traffic, but its $2(N-1)\alpha$ latency term scales linearly with rank count $N$. Rabenseifner Recursive Halving&ndash;Doubling cuts latency steps exponentially to $2\log_2(N)\alpha$, while incurring cross-spine contention factor $\kappa &gt; 1$ on oversubscribed multi-rail topologies at very large $M$. The intersection defines the dynamic algorithm switch threshold $M^*$.
+        </p>
+
+        <!-- INTERACTIVE LAB 1: COLLECTIVES CROSSOVER -->
+        <div class="viz-card" id="viz-collectives">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 04.1 // ALPHA-BETA COLLECTIVE ANALYZER</span>
+              <h3 class="viz-title">Ring-AllReduce vs. Rabenseifner RHD vs. Tree Broadcast vs. MoE All-to-All</h3>
+            </div>
+            <span class="spec-tag sig-compute" id="cl-winner-badge">OPTIMAL ALLREDUCE</span>
+          </div>
+
+          <div class="viz-presets">
+            <span>FABRICS:</span>
+            <button class="seg-btn" type="button" data-cl-preset="nvlink8">NVLink 8-GPU</button>
+            <button class="seg-btn" type="button" data-cl-preset="ib64">InfiniBand 64-GPU</button>
+            <button class="seg-btn" type="button" data-cl-preset="mega1024">1024-GPU Cluster</button>
+            <button class="seg-btn" type="button" data-cl-preset="eth100g">100GbE 32-GPU</button>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cl-ranks">
+                <span>World Size (N)</span>
+                <span class="ctrl-val" id="cl-ranks-val">N = 64 RANKS</span>
+              </label>
+              <input class="ctrl-range" id="cl-ranks" type="range" min="0" max="9" step="1" value="5" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cl-bw">
+                <span>Link Bandwidth (&beta;)</span>
+                <span class="ctrl-val" id="cl-bw-val">50 GB/s</span>
+              </label>
+              <input class="ctrl-range" id="cl-bw" type="range" min="12.5" max="450" step="12.5" value="50" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cl-lat">
+                <span>Per-Hop Latency (<span style="text-transform:none;">&alpha;</span>)</span>
+                <span class="ctrl-val" id="cl-lat-val">4.5 &mu;s</span>
+              </label>
+              <input class="ctrl-range" id="cl-lat" type="range" min="0.5" max="25" step="0.5" value="4.5" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cl-msg">
+                <span>Active Payload (M)</span>
+                <span class="ctrl-val" id="cl-msg-val">16 MiB</span>
+              </label>
+              <input class="ctrl-range" id="cl-msg" type="range" min="0" max="9" step="1" value="6" />
+            </div>
+          </div>
+
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-compute);"></span>Ring-AllReduce</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-ok);"></span>Rabenseifner Halving-Doubling</span>
+            <span class="viz-legend-item"><span class="viz-swatch dashed" style="color:var(--sig-bw);"></span>Binomial Tree Broadcast</span>
+            <span class="viz-legend-item"><span class="viz-swatch dashed" style="color:var(--sig-orange);"></span>MoE All-to-All</span>
+          </div>
+
+          <div class="viz-hud">
+            <span id="cl-hover-hud">HOVER PLOT FOR EXACT COLLECTIVE COMPLETION TIMES ACROSS ALL 4 ALGORITHMS</span>
+            <span>LOG-LOG &alpha;-&beta; MODEL</span>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="coll-canvas" aria-label="Log-log alpha-beta collective completion time crossover plot"></canvas>
+          </div>
+          <div class="viz-metrics" id="cl-metrics"></div>
+          <div class="viz-footnote" id="cl-footnote"></div>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-header">
+            <span>Lock-Free Collective Ring Work Descriptor (include/meshgrad/miniccl.hpp)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>struct alignas(64) RingWorkDescriptor {
+  uint64_t comm_id;            // [0..7]   Communicator group epoch identifier
+  uint32_t op_kind;            // [8..11]  ALLREDUCE_RING | ALLREDUCE_RHD | REDUCESCATTER | ALLGATHER
+  uint32_t dtype;              // [12..15] FP32 | BF16 | FP16 | FP8
+  uint64_t src_shm_offset;     // [16..23] Zero-copy POSIX shm / RDMA MR source offset
+  uint64_t dst_shm_offset;     // [24..31] Zero-copy destination offset
+  uint64_t elem_count;         // [32..39] Total tensor elements across all N chunks
+  uint32_t chunk_bytes;        // [40..43] Pipelined slice width (M / N, 64B aligned)
+  uint32_t flags;              // [44..47] BIT0=ASYNC_STREAM, BIT1=VERIFY_CRC32C
+  uint64_t submit_ts_ns;       // [48..55] Monotonic launch clock for comm-compute overlap trace
+  uint8_t  pad[8];             // [56..63] Pad to single 64B cache line
+};</code></pre>
+        </div>
+
+        <h2>3. 3D Parallelism: 1F1B Pipeline Bubbles &amp; FSDP Overlap</h2>
+        <p>
+          Training models that exceed single-node memory combines three orthogonal sharding axes: <strong>Tensor Parallelism (TP)</strong> inside high-bandwidth NVLink domains (splitting weight matrices within a layer), <strong>Pipeline Parallelism (PP)</strong> across $P$ stage groups (splitting layers sequentially), and <strong>ZeRO-3 / FSDP Data Parallelism</strong> (sharding parameters, gradients, and optimizer states across $N_{\text{DP}}$ replicas).
+        </p>
+        <p>
+          With $P$ pipeline stages and $M$ microbatches per global step (where backward compute takes $2\times$ forward compute), the unavoidable startup-and-drain idle fraction is:
+        </p>
+        <div class="math-block" data-eq="3">
+          $$f_{\text{bubble}} = \frac{P - 1}{M + P - 1}$$
+        </div>
+        <p>
+          While GPipe and <strong>1F1B (One-Forward-One-Backward)</strong> share the same flush bubble fraction for identical $(P, M)$, GPipe buffers all $M$ microbatches of activations simultaneously in HBM before starting backward passes. 1F1B enters steady state immediately after $P - s$ warmup forwards, retiring one backward pass per new forward pass and capping peak activation memory at $P$ microbatches—an $M / P\times$ activation memory reduction that lets $M$ scale large enough to push $f_{\text{bubble}} \le 12\%$.
+        </p>
+        <p>
+          Simultaneously, FSDP eliminates replicated optimizer and parameter footprints by issuing asynchronous layer-$(l+1)$ <code>AllGather</code> prefetch during layer-$l$ compute and overlapping layer-$(l-1)$ gradient <code>ReduceScatter</code> with backward matmuls. As long as bucket communication time stays below layer compute time, FSDP exposed communication overhead collapses toward zero.
+        </p>
+
+        <!-- INTERACTIVE LAB 2: 1F1B PIPELINE & FSDP OVERLAP -->
+        <div class="viz-card" id="viz-pipeline-fsdp">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 04.2 // 3D PARALLELISM SCHEDULE &amp; OVERLAP</span>
+              <h3 class="viz-title">GPipe vs. 1F1B Pipeline Bubble &amp; FSDP Comm&ndash;Compute Overlap Timeline</h3>
+            </div>
+            <div class="btn-group">
+              <button class="seg-btn" type="button" data-pf-sched="gpipe">GPipe</button>
+              <button class="seg-btn active" type="button" data-pf-sched="1f1b">1F1B Steady</button>
+            </div>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Pipeline Stages (P)</span></span>
+              <div class="btn-group">
+                <button class="seg-btn" type="button" data-pf-p="2">P=2</button>
+                <button class="seg-btn active" type="button" data-pf-p="4">P=4</button>
+                <button class="seg-btn" type="button" data-pf-p="6">P=6</button>
+                <button class="seg-btn" type="button" data-pf-p="8">P=8</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>FSDP Comm Overlap</span></span>
+              <div class="btn-group">
+                <button class="seg-btn active" type="button" data-pf-overlap="on">Async Overlap</button>
+                <button class="seg-btn" type="button" data-pf-overlap="off">Blocking Serial</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="pf-mb">
+                <span>Microbatches (M)</span>
+                <span class="ctrl-val" id="pf-mb-val">M = 16 MICROBATCHES</span>
+              </label>
+              <input class="ctrl-range" id="pf-mb" type="range" min="4" max="32" step="2" value="16" />
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="pf-comm">
+                <span>FSDP Comm / Comp Ratio</span>
+                <span class="ctrl-val" id="pf-comm-val">65% OF BWD COMP</span>
+              </label>
+              <input class="ctrl-range" id="pf-comm" type="range" min="20" max="140" step="10" value="65" />
+            </div>
+          </div>
+
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-compute);"></span>Forward Pass (1 slot) / Layer Compute</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-bw);"></span>Backward Pass (2 slots)</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-ok);"></span>Hidden Async FSDP AllGather / ReduceScatter</span>
+            <span class="viz-legend-item"><span class="viz-swatch" style="background:var(--sig-fault);"></span>Exposed FSDP Comm Stall</span>
+          </div>
+
+          <div class="viz-hud">
+            <span id="pf-hover-hud">HOVER PIPELINE TRACK TO INSPECT CONCURRENT ACTIVE STAGES &amp; BUBBLE SLOTS</span>
+            <span>UNIT: NORMALIZED STEP SLOTS</span>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="pipe-canvas" aria-label="1F1B pipeline schedule and FSDP communication overlap timeline"></canvas>
+          </div>
+          <div class="viz-metrics" id="pf-metrics"></div>
+          <div class="viz-footnote" id="pf-footnote"></div>
+        </div>
+
+        <h2>4. Asynchronous Double-Buffered Checkpointing &amp; Training Goodput</h2>
+        <p>
+          Across thousands of accelerators, hardware faults (HBM uncorrectable ECC errors, NIC flaps, thermal resets) arrive every few hours. Effective training goodput depends jointly on compute step efficiency and recovery overhead:
+        </p>
+        <div class="math-block" data-eq="4">
+          $$\text{ETTR} = 1 - \frac{t_{\text{ckpt,stall}}}{T_{\text{ckpt}}} - \frac{T_{\text{ckpt}}/2 + t_{\text{restart}}}{\text{MTBF}}$$
+        </div>
+        <p>
+          Synchronous checkpointing stops training for $t_{\text{ckpt,stall}} = 30\text{–}180\text{ s}$ while dumping sharded optimizer states to distributed storage, forcing infrequent checkpoints ($T_{\text{ckpt}}$ large) and high lost progress on failure. <code>meshgrad</code> decouples persistence into two stages: (1) a sub-second <strong>device-to-pinned-host snapshot</strong> into a double-buffered CPU RAM arena during the optimizer step boundary, followed by (2) background asynchronous NVMe/object-store serialization with per-shard CRC32C checksums while training resumes on the very next step—cutting checkpoint stall time by two orders of magnitude and keeping Effective Training Time Ratio (ETTR) above 97%.
+        </p>
+
+        <h2>5. Empirical Hardware Benchmark Ledger</h2>
+        <div class="bench-panel" data-benchmark-project="meshgrad">
+          <div class="bench-head">
+            <div>
+              <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>meshgrad</code></strong>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>meshgrad/benchmarks/results/summary.json</code></div>
+            </div>
+            <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
+          </div>
+          <div class="bench-grid"></div>
+        </div>
+
+        <h2>6. What Breaks at 100&times; Scale</h2>
+        <p>
+          Moving from a single-pod collective ring to a multi-thousand-chip training job exposes three second-order failure modes that dominate tail step latency:
+        </p>
+        <ul>
+          <li><strong>Single-Straggler Barrier Amplification:</strong> Because every synchronous <code>AllReduce</code> or <code>ReduceScatter</code> acts as a global barrier across $N$ ranks, a single thermally throttled GPU or noisy NIC port stalling 1% of steps by 20 ms degrades throughput across 100% of the cluster simultaneously. Real-time per-rank collective skew tracing (<code>submit_ts_ns</code> inside <code>RingWorkDescriptor</code>) is required to isolate and drain slow nodes automatically.</li>
+          <li><strong>MoE All-to-All Load Skew &amp; Routing Collapse:</strong> Equation (2) assumes uniform token distribution across experts. When gating networks route 40% of tokens to two hot experts, pair-wise <code>All-to-All</code> becomes incast-congested on destination ports unless capacity-factor token dropping or auxiliary load-balancing losses cap per-expert skew.</li>
+          <li><strong>Host Memory Contention During Async Checkpointing:</strong> Streaming multi-hundred-gigabyte AdamW optimizer snapshots into pinned host RAM while <code>streamledger</code> data workers prefetch multimodal shards competes directly for host DDR bandwidth and PCIe root-complex lanes—requiring explicit I/O bandwidth pacing on background checkpoint flushes.</li>
+        </ul>
+
+        <nav class="essay-nav" aria-label="Monograph Navigation">
+          <a class="essay-nav-card" href="streamledger-zero-copy-data-lineage.html">
+            <div class="essay-nav-dir">&larr; PREV // ENG-003</div>
+            <div class="essay-nav-title">Building streamledger: Zero-Copy Arrow &amp; Merkle Lineage</div>
+          </a>
+          <a class="essay-nav-card" href="../index.html">
+            <div class="essay-nav-dir">RETURN // INDEX &rarr;</div>
+            <div class="essay-nav-title">Full-Stack AI Infrastructure Datapath Schematic</div>
+          </a>
+        </nav>
+      </article>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>ENG-004 // MESHGRAD &middot; PRESS <kbd>T</kbd> FOR PAPER/CARBON &middot; <kbd>&#8984;K</kbd> COMMANDS</span>
+      <div class="footer-links">
+        <a href="../index.html">Index</a>
+        <a href="https://github.com/sandeep-alajangi/meshgrad" target="_blank" rel="noopener">meshgrad</a>
+        <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+    </div>
+  </footer>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="../assets/js/site.js"></script>
+  <script src="../assets/js/viz-meshgrad.js"></script>
+</body>
+</html>
