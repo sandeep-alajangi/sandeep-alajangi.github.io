@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Building infercore: A C++20 LLM Inference Engine from First Principles — Sandeep Alajangi</title>
-  <meta name="description" content="Bottom-up systems deep dive into infercore: mmap Safetensors, GQA/RoPE/SwiGLU, online-softmax FlashAttention, PagedAttention virtual memory, Radix prefix caching, and Sarathi chunked prefill scheduling." />
+  <title>ENG-001: Building infercore — C++20 LLM Inference from First Principles — Sandeep Alajangi</title>
+  <meta name="description" content="Systems monograph on infercore: mmap Safetensors weight views, GQA/RoPE/SwiGLU, online-softmax FlashAttention, Paged KV virtual memory with CoW, Radix prefix caching, and Sarathi chunked prefill scheduling." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="../assets/css/main.css" />
 </head>
@@ -15,293 +15,281 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="../index.html">
-        <span class="brand-mark">SA</span>
-        <span>Sandeep Alajangi</span>
+        <span class="brand-stamp">[SA // SYS]</span>
+        <span>SANDEEP ALAJANGI</span>
       </a>
       <nav class="nav-links">
-        <a href="../index.html#essays" class="active">Essays</a>
+        <a href="../index.html#monographs" class="active">Monographs</a>
         <a href="../index.html#systems">Systems</a>
-        <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore Repo &nearr;</a>
-        <button class="theme-btn" type="button" data-theme-toggle>&#9790; DARK</button>
+        <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore &nearr;</a>
+        <button class="theme-btn" type="button" data-theme-toggle>CARBON</button>
       </nav>
     </div>
   </header>
   <div class="reading-progress" id="reading-progress"></div>
 
-  <section class="essay-hero">
-    <div class="essay-hero-inner">
+  <div class="page-frame">
+    <section class="essay-hero">
       <div class="breadcrumb">
-        <a href="../index.html">Home</a> <span>/</span> <span>Essay 01</span> <span>/</span> <span>infercore</span>
+        <a href="../index.html">INDEX</a> <span>/</span> <span>ENG-001</span> <span>/</span> <span>INFERCORE</span>
       </div>
       <h1>Building <code>infercore</code>: A C++20 LLM Inference Engine from First Principles</h1>
       <p class="essay-subtitle">
-        A byte-level walkthrough of modern LLM serving—from zero-copy <code>mmap</code> Safetensors and online-softmax FlashAttention tiling to virtual-memory PagedAttention with Copy-on-Write, Radix prefix trees, and chunked prefill SLO scheduling.
+        Zero-copy <code>mmap</code> Safetensors weight mapping, online-softmax FlashAttention tiling, virtual-memory Paged KV with Copy-on-Write, SGLang-style Radix prefix caching, and Sarathi chunked prefill SLO scheduling in allocation-free C++20.
       </p>
       <div class="essay-meta">
-        <span>By Sandeep Alajangi</span>
-        <span>&middot;</span>
-        <span>18 min read</span>
-        <span>&middot;</span>
-        <span class="pill pill-blue">3 Interactive Visualizers</span>
-        <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener" style="font-weight:700;">github.com/sandeep-alajangi/infercore &nearr;</a>
+        <span>DOC ENG-001 &middot; REV 2.0</span>
+        <span>SANDEEP ALAJANGI</span>
+        <span>18 MIN READ</span>
+        <span class="spec-tag sig-compute">3 INTERACTIVE INSTRUMENTS</span>
+        <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">GITHUB.COM/SANDEEP-ALAJANGI/INFERCORE &nearr;</a>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <div class="essay-layout">
-    <article class="essay-body">
-      <h2>1. Why Build an LLM Engine from Scratch in C++20?</h2>
-      <p>
-        Production LLM inference stacks like vLLM, SGLang, and TensorRT-LLM look intimidating from the outside, yet every critical win inside them traces back to five orthogonal systems primitives: <strong>zero-copy weight mapping</strong>, <strong>memory-hierarchy-aware kernels</strong>, <strong>virtual-memory KV paging</strong>, <strong>tree-structured prefix sharing</strong>, and <strong>stall-free continuous batching</strong>.
-      </p>
-      <p>
-        <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><code>infercore</code></a> implements this entire stack cleanly in C++20 with zero Python runtime in the token-generation hot path—targeting Apple Silicon (Metal MSL + Accelerate AMX) and NVIDIA CUDA behind a unified backend dispatch table, paired with a live <code>/inferz</code> roofline profiler and Perfetto trace exporter.
-      </p>
-
-      <h2>2. Zero-Copy Weight Loading: <code>mmap</code> Safetensors</h2>
-      <p>
-        Loading an 8B FP16 checkpoint (16 GB) through naive buffered file reads allocates twice the model size in user-space heap buffers, stalls cold start for seconds, and thrashes the OS page cache. The <strong>Safetensors</strong> binary format solves this with an elegantly simple layout:
-      </p>
-      <div class="code-wrap">
-        <div class="code-header">
-          <span>Safetensors Binary Layout &amp; Zero-Copy C++20 mmap View</span>
-          <button class="copy-btn" type="button">Copy</button>
+    <div class="essay-grid">
+      <aside class="toc-rail" aria-label="Section Index">
+        <div class="toc-header">
+          <span>INDEX</span>
+          <span class="toc-pct" id="toc-pct">0%</span>
         </div>
-        <pre><code>// [8-byte LE uint64 header_len] [header_len bytes UTF-8 JSON] [raw aligned tensor bytes...]
-// Each JSON entry maps tensor_name -&gt; { "dtype": "BF16", "shape": [4096, 4096], "data_offsets": [begin, end] }
-
-class SafetensorsMmap {
- public:
-  TensorView get(std::string_view name) const {
-    const auto&amp; meta = index_.at(name);
-    // Zero heap copy: pointer directly into read-only mmap'd virtual address space
-    const std::byte* ptr = data_base_ + meta.offset_begin;
-    return TensorView{ptr, meta.dtype, meta.shape};
-  }
- private:
-  const std::byte* mapped_base_{nullptr};
-  const std::byte* data_base_{nullptr}; // mapped_base_ + 8 + header_len
-  std::unordered_map&lt;std::string, TensorMeta&gt; index_;
-};</code></pre>
-      </div>
-      <p>
-        By calling <code>mmap(..., PROT_READ, MAP_PRIVATE)</code> followed by <code>madvise(MADV_WILLNEED)</code>, <code>infercore</code> parses the JSON header in microseconds and constructs non-owning <code>TensorView</code> descriptors pointing directly into the OS page cache. On Apple Silicon unified memory, those same page-aligned virtual addresses can even be wrapped into zero-copy Metal buffers (<code>newBufferWithBytesNoCopy</code>)—zero duplicate host-to-device staging copies!
-      </p>
-
-      <h2>3. Transformer Math: RMSNorm, RoPE, GQA &amp; SwiGLU</h2>
-      <p>
-        Modern open-weights LLMs (Llama-3, Qwen2.5, Mistral) converged on four tightly fused mathematical blocks per decoder layer:
-      </p>
-      <ul>
-        <li><strong>RMSNorm:</strong> Drops mean-centering to save a full reduction pass over hidden states:
-          $\text{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\sum_i x_i^2 + \epsilon}} \odot \gamma$.
-        </li>
-        <li><strong>Rotary Position Embeddings (RoPE):</strong> Rotates adjacent $(q_{2k}, q_{2k+1})$ pairs by angle $m \theta_k$ where $\theta_k = \text{base}^{-2k/d_h}$, injecting relative position purely via inner-product invariance $\langle R_m q, R_n k \rangle = \langle q, R_{n-m} k \rangle$ with zero learned position tables.</li>
-        <li><strong>Grouped-Query Attention (GQA):</strong> Shares each $(K, V)$ head across $g = H_q / H_{kv}$ query heads (e.g., 4:1 on 8B, 8:1 on 70B), shrinking KV memory footprint and Decode HBM bandwidth by $g\times$.</li>
-        <li><strong>SwiGLU FFN:</strong> Computes $W_{\text{down}}\big(\text{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big)$, where $W_{\text{gate}}$ and $W_{\text{up}}$ can be fused into a single GEMM/GEMV read of $x$.</li>
-      </ul>
-
-      <h2>4. Online Softmax FlashAttention &amp; Quantized GEMV</h2>
-      <p>
-        Standard scaled dot-product attention materializes the $N \times N$ score matrix $S = QK^\top / \sqrt{d_h}$ in HBM, requiring $O(N^2)$ off-chip reads and writes. At $N = 32\text{K}$ tokens and 32 heads in FP16, that single intermediate matrix would consume <strong>68 GB of HBM traffic per layer</strong>!
-      </p>
-      <p>
-        <strong>FlashAttention</strong> eliminates HBM materialization completely by tiling $Q$ into blocks of $B_r$ rows and streaming $K, V$ blocks of $B_c$ columns into fast on-chip SRAM (or threadgroup memory in Metal MSL). Because softmax requires a global row maximum and denominator, each tile maintains running statistics $(m^{(j)}, \ell^{(j)}, O^{(j)})$ via the <strong>online softmax recurrence</strong>:
-      </p>
-      <div class="math-block">
-        $$m^{\text{new}} = \max(m^{\text{old}}, \tilde{m}), \qquad \ell^{\text{new}} = e^{m^{\text{old}} - m^{\text{new}}}\ell^{\text{old}} + e^{\tilde{m} - m^{\text{new}}}\tilde{\ell}$$
-      </div>
-      <div class="math-block">
-        $$O^{\text{new}} = \frac{1}{\ell^{\text{new}}}\!\left(\ell^{\text{old}} e^{m^{\text{old}} - m^{\text{new}}} O^{\text{old}} + e^{\tilde{m} - m^{\text{new}}} \tilde{P} V_j\right)$$
-      </div>
-      <p>
-        Total HBM accesses drop from $O(N^2)$ to $O(N^2 d_h^2 / M_{\text{SRAM}})$—turning attention from memory-bound to compute-bound during prefill. During single-batch Decode, conversely, linear layers become pure <strong>GEMV</strong> (1 FLOP/B in FP16 as derived in <a href="ai-systems-roofline-playbook.html">Essay 00</a>), so <code>infercore</code> packs weights into <strong>INT4 group-128</strong> (<code>0.5625 B/param</code>) and dequantizes on the fly inside registers/SIMD lanes (Metal MSL / Accelerate AMX / CUDA warp shuffles), converting ~3.5&times; less memory traffic directly into ~3&times; faster decode latency.
-      </p>
-
-      <h2>5. Virtual Memory for KV Cache: PagedAttention &amp; CoW</h2>
-      <p>
-        Even with GQA, KV cache grows dynamically token by token to an unpredictable output length. Traditional engines pre-allocate a contiguous tensor of shape <code>[max_seq_len, n_kv_heads, d_head]</code> per request—wasting <strong>60%&ndash;80%</strong> of precious GPU memory to reserved-but-unused slots (internal fragmentation) and un-reusable gaps between allocations (external fragmentation).
-      </p>
-      <p>
-        Borrowing directly from operating-system virtual memory, <strong>PagedAttention</strong> partitions physical KV memory into fixed-size blocks (e.g., $B = 16$ tokens per physical block) managed by an $O(1)$ free-list allocator. Each sequence maintains a tiny <strong>Logical &rarr; Physical Block Table</strong>. Logical blocks sit contiguous in the sequence's view while physical blocks scatter freely across VRAM—and when parallel sampling or beam search forks a sequence, <code>infercore</code> copies <em>only the block table</em> and bumps each shared physical block's reference count (<code>ref++</code>), deferring physical duplication until the last block is mutated (<strong>Copy-on-Write</strong>).
-      </p>
-
-      <!-- INTERACTIVE VIZ 1: PAGED KV SIMULATOR -->
-      <div class="viz-card" id="viz-paged-kv">
-        <div class="viz-header">
-          <div class="viz-title-group">
-            <span class="viz-kicker">Interactive Lab 01 · Virtual Memory KV Allocator</span>
-            <h3 class="viz-title">Contiguous Pre-Allocation vs. Paged KV Block Table (with Copy-on-Write)</h3>
-          </div>
-          <div class="btn-group">
-            <button class="seg-btn active" id="pkv-add" type="button">+ New Request</button>
-            <button class="seg-btn" id="pkv-step" type="button">+ Decode (+10 tok)</button>
-            <button class="seg-btn" id="pkv-fork" type="button">Fork Beam (CoW)</button>
-            <button class="seg-btn" id="pkv-done" type="button">Complete Oldest</button>
-            <button class="seg-btn" id="pkv-reset" type="button">Reset</button>
-          </div>
+        <ul class="toc-list" id="toc-list"></ul>
+        <div class="toc-repo-box">
+          <p>C++20 core, Metal MSL / Accelerate AMX / CUDA backend dispatch, ASan &amp; unit tests.</p>
+          <a class="btn btn-primary btn-sm" style="width:100%;justify-content:center;" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore Repo &nearr;</a>
         </div>
-        <div class="viz-stage" id="paged-kv-stage"></div>
-        <div class="viz-metrics" id="paged-kv-metrics"></div>
-        <div class="viz-footnote" id="paged-kv-log"></div>
-      </div>
+      </aside>
 
-      <div class="callout callout-emerald">
-        <div class="callout-title">Try Triggering Copy-on-Write &amp; Contiguous OOM</div>
+      <article class="monograph-stream">
+        <h2>1. Two Failure Modes That Break Naive LLM Runtimes</h2>
         <p>
-          Click <strong>+ New Request</strong> three times until the Contiguous allocator hits <code>OOM</code> at 4 requests while wasting &gt;60% of its blocks—notice <code>infercore</code> still has &gt;20 free physical blocks! Next click <strong>Fork Beam (CoW)</strong> (zero physical blocks copied; blocks turn emerald <code>CoW&times;2</code>), then click <strong>+ Decode (+10 tok)</strong> to watch only the mutated tail block transparently copy-on-write split while prefix blocks remain shared.
+          Before writing a single custom kernel, a naive PyTorch or C++ autoregressive decoder fails in production along two deterministic axes. First, reserving a contiguous <code>[max_seq_len, H_kv, d_head]</code> KV buffer per request exhausts memory at low concurrency while leaving <strong>60%&ndash;80%</strong> of allocated HBM slots unused. Second, admitting a 4,096-token prompt into a continuous batch freezes every active decoding stream for <strong>150&ndash;250 ms</strong>, breaching interactive TPOT budgets.
         </p>
-      </div>
+        <aside class="sidenote">
+          <strong>Zero Python Hot Path</strong>
+          <code>infercore</code> keeps tokenization, block table management, Radix lookup, scheduling, and kernel dispatch entirely in C++20 with zero heap allocations inside the token loop.
+        </aside>
+        <p>
+          <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener"><code>infercore</code></a> isolates and solves each bottleneck cleanly from scratch: zero-copy <code>mmap</code> weight mapping (<code>include/infercore/safetensors.hpp</code>), memory-hierarchy-aware FlashAttention and INT4/INT8 GEMV kernels, virtual-memory Paged KV with Copy-on-Write, compressed Radix prefix reuse, Sarathi chunked prefill scheduling, and a live <code>/inferz</code> Perfetto telemetry exporter.
+        </p>
 
-      <h2>6. Zero-Waste Prefix Reuse: Radix-Tree Prefix Caching</h2>
-      <p>
-        Paged KV solves fragmentation <em>within</em> active requests, but what happens across multi-turn agents, RAG pipelines, and system prompts where 70%&ndash;95% of every incoming prompt repeats identical prefix tokens? Re-running Prefill over the same 4,000-token system prompt and tool schema on every turn burns massive FLOPs and adds hundreds of milliseconds to TTFT.
-      </p>
-      <p>
-        Following SGLang's RadixAttention design, <code>infercore</code> indexes completed KV blocks in a compressed <strong>Radix Tree</strong> (prefix trie where single-child chains collapse into multi-block edges):
-      </p>
-      <ul>
-        <li><strong>Longest-Prefix Lookup:</strong> On arrival, walk the tree from root matching token chunks. If a new prompt diverges halfway through an edge, atomically <strong>split</strong> the edge into a shared prefix node and two child suffixes.</li>
-        <li><strong>Reference-Count Pinning:</strong> While a request is executing, every node on its path has <code>ref &gt; 0</code> and cannot be evicted. Once finished, <code>ref</code> decrements to <code>0</code>—keeping its physical KV blocks warm in the pool rather than freeing them immediately!</li>
-        <li><strong>LRU Leaf Eviction:</strong> When physical KV memory fills up, evict unpinned (<code>ref == 0</code>) leaf nodes in least-recently-used timestamp order, reclaiming their physical blocks in $O(1)$ without touching hotter shared prefixes higher in the tree.</li>
-      </ul>
+        <h2>2. Zero-Copy Weight Mapping: <code>mmap</code> Safetensors</h2>
+        <p>
+          Reading a 16 GiB checkpoint through buffered <code>fread</code> allocates duplicate host copies, stalls cold start for seconds, and triggers avoidable OS page-cache evictions. The Safetensors format places an 8-byte little-endian header length and UTF-8 JSON tensor table ahead of tightly packed, aligned tensor payloads.
+        </p>
+        <div class="code-wrap">
+          <div class="code-header">
+            <span>Safetensors Binary Wire Frame &amp; Non-Owning TensorView (include/infercore/safetensors.hpp)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>// File layout: [uint64_t hdr_len (8B)] [UTF-8 JSON hdr_len B] [raw tensor bytes...]
+// mmap(PROT_READ, MAP_PRIVATE) + madvise(MADV_WILLNEED) maps pages directly into VM space.
 
-      <!-- INTERACTIVE VIZ 2: RADIX TREE STEPPER -->
-      <div class="viz-card" id="viz-radix-cache">
-        <div class="viz-header">
-          <div class="viz-title-group">
-            <span class="viz-kicker">Interactive Lab 02 · Prefix KV Reuse</span>
-            <h3 class="viz-title">SGLang-Style Radix Tree Prefix Cache Stepper</h3>
-          </div>
-          <div class="ctrl-group" style="min-width:190px;">
-            <label class="ctrl-label" for="radix-cap">
-              <span>Pool Capacity</span>
-              <span class="ctrl-val" id="radix-cap-val">12 blocks</span>
-            </label>
-            <input class="ctrl-range" id="radix-cap" type="range" min="6" max="20" step="1" value="12" />
-          </div>
+struct alignas(64) TensorView {
+  const std::byte* data;       // [0..7]   Direct pointer into read-only mmap region
+  uint64_t nbytes;             // [8..15]  Verified byte length (end - begin)
+  DType dtype;                 // [16..19] BF16, FP16, FP8, INT8, INT4_G128
+  uint32_t ndim;               // [20..23] Active dimensions (&lt;= 4)
+  int64_t shape[4];            // [24..55] Static shape metadata (zero heap allocation)
+  uint64_t alignment_pad;      // [56..63] 64-byte cache-line alignment
+};</code></pre>
         </div>
-        <div class="viz-controls" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <button class="seg-btn" type="button" data-radix-preset="agent1">1. Agent Turn 1</button>
-          <button class="seg-btn" type="button" data-radix-preset="agent2">2. Agent Turn 2 (Hit)</button>
-          <button class="seg-btn" type="button" data-radix-preset="rag1">3. RAG Query (Split)</button>
-          <button class="seg-btn" type="button" data-radix-preset="code1">4. Code Task (Split SYS)</button>
-          <button class="seg-btn" type="button" data-radix-preset="evict1">5. New Tenant (LRU Evict)</button>
-          <button class="seg-btn" type="button" id="radix-pin">Toggle Pin Branch</button>
-          <button class="seg-btn" type="button" id="radix-reset">Reset Tree</button>
+        <p>
+          On Apple Silicon unified memory, page-aligned pointers from <code>mmap</code> wrap directly into Metal buffers via <code>newBufferWithBytesNoCopy</code>, avoiding host-to-device staging copies entirely. On discrete GPUs, pinned DMA rings stream slices layer by layer directly from the mapped region.
+        </p>
+
+        <h2>3. Transformer Block Math &amp; Online-Softmax FlashAttention</h2>
+        <p>
+          Each decoder layer in <code>src/core/transformer.cpp</code> fuses four standard primitives: RMSNorm (dropping mean subtraction to halve reduction passes), Rotary Position Embeddings (RoPE, injecting relative offsets via inner-product invariance $\langle R_m q, R_n k \rangle = \langle q, R_{n-m} k \rangle$), Grouped-Query Attention (sharing each $(K, V)$ head across $H_q / H_{kv}$ query heads), and SwiGLU FFN with fused $W_{\text{gate}} / W_{\text{up}}$ projections.
+        </p>
+        <p>
+          Materializing the $S \times S$ attention score matrix $Q K^\top / \sqrt{d_h}$ in HBM costs $O(S^2)$ off-chip traffic—68 GiB per layer at $S = 32\text{K}$ and 32 heads in BF16. FlashAttention tiles $Q$ into blocks of $B_r$ rows and streams $(K_j, V_j)$ blocks of $B_c$ columns through on-chip SRAM (or Metal threadgroup memory), maintaining exact global normalization via the online softmax recurrence:
+        </p>
+        <div class="math-block" data-eq="1">
+          $$m^{\text{new}} = \max(m^{\text{old}}, \tilde{m}), \qquad \ell^{\text{new}} = e^{m^{\text{old}} - m^{\text{new}}}\ell^{\text{old}} + e^{\tilde{m} - m^{\text{new}}}\tilde{\ell}$$
         </div>
-        <div class="viz-stage" id="radix-svg-stage"></div>
-        <div class="viz-metrics" id="radix-metrics"></div>
-        <div class="viz-footnote" id="radix-log"></div>
-      </div>
-
-      <h2>7. Ending Decode Stalls: Sarathi Chunked Prefill Scheduling</h2>
-      <p>
-        Even with zero-copy weights, Paged KV, and Radix caching, a single long-context cache miss (e.g., 4,096 uncached tokens) creates a lethal scheduling conflict on a single node:
-      </p>
-      <ul>
-        <li><strong>Prefill-First:</strong> Runs the entire 4K prompt atomically (~170 ms), freezing all currently active decode users and violating the 50 ms interactive TPOT SLO.</li>
-        <li><strong>Decode-First:</strong> Keeps serving decode steps while starving the incoming prompt in queue—spiking TTFT into seconds and <em>still</em> causing a decode freeze once the monolithic prefill eventually runs.</li>
-        <li><strong>Sarathi Chunked Prefill (<code>infercore</code> scheduler):</strong> Enforces a strict per-iteration <strong>token budget $C$</strong> (e.g., $C = 512$ tokens). Every scheduling tick admits all active Decode tokens first (1 token per sequence) and packs the remaining budget with a slice of the incoming Prefill prompt!</li>
-      </ul>
-      <p>
-        The magic of chunked prefill is <strong>compute piggybacking</strong>: because Decode already streams the entire model's weights out of HBM, piggybacking $C$ Prefill tokens onto that <em>same weight load</em> executes Prefill almost for free on underutilized Tensor Cores while keeping every Decode user's inter-token latency smoothly below 50 ms!
-      </p>
-
-      <!-- INTERACTIVE VIZ 3: CHUNKED PREFILL TIMELINE -->
-      <div class="viz-card" id="viz-chunked-prefill">
-        <div class="viz-header">
-          <div class="viz-title-group">
-            <span class="viz-kicker">Interactive Lab 03 · SLO-Aware Continuous Batching</span>
-            <h3 class="viz-title">Chunked Prefill Timeline &amp; TTFT / TPOT Tradeoff Explorer</h3>
-          </div>
-          <div class="btn-group">
-            <button class="seg-btn" type="button" data-cp-mode="prefill_first">Prefill-First</button>
-            <button class="seg-btn" type="button" data-cp-mode="decode_first">Decode-First</button>
-            <button class="seg-btn active" type="button" data-cp-mode="chunked">Sarathi Chunked</button>
-          </div>
+        <div class="math-block" data-eq="2">
+          $$O^{\text{new}} = \frac{1}{\ell^{\text{new}}}\!\left(\ell^{\text{old}} e^{m^{\text{old}} - m^{\text{new}}} O^{\text{old}} + e^{\tilde{m} - m^{\text{new}}} \tilde{P} V_j\right)$$
         </div>
+        <aside class="sidenote">
+          <strong>Backend Dispatch</strong>
+          During single-batch Decode (1.0 FLOP/B in BF16), linear layers dispatch to quantized INT4 group-128 GEMV kernels that dequantize packed nibbles inside SIMD registers (Metal MSL, Accelerate AMX, or CUDA warp shuffles).
+        </aside>
+        <p>
+          Off-chip attention traffic falls from $O(S^2)$ to $O(S^2 d_h^2 / M_{\text{SRAM}})$, eliminating intermediate score writes and keeping prefill firmly compute-bound across long contexts.
+        </p>
 
-        <div class="viz-controls">
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="cp-chunk">
-              <span>Chunk Token Budget (C)</span>
-              <span class="ctrl-val" id="cp-chunk-val">512 tok</span>
-            </label>
-            <input class="ctrl-range" id="cp-chunk" type="range" min="128" max="2048" step="128" value="512" />
+        <h2>4. Virtual Memory for KV Cache: PagedAttention &amp; CoW</h2>
+        <p>
+          Operating systems solved variable-length memory fragmentation decades ago with fixed-size virtual memory pages and page tables. <code>infercore</code> applies the identical mechanism to KV tensors: physical KV memory is carved into fixed 16-token blocks managed by an $O(1)$ free-list stack. Each active sequence holds a compact <strong>Logical &rarr; Physical Block Table</strong>.
+        </p>
+        <p>
+          Internal waste is strictly bounded by $(B - 1)$ tokens on the final active block only—under 4% for typical generations, compared with 60%&ndash;80% under contiguous reservation. External fragmentation drops to exactly zero. When beam search or parallel sampling forks a sequence, <code>infercore</code> duplicates only the integer block table and increments each shared block's <code>ref_count</code>, deferring physical copies until a forked sequence appends into a shared tail block (<strong>Copy-on-Write</strong>).
+        </p>
+
+        <!-- INTERACTIVE LAB 1: PAGED KV -->
+        <div class="viz-card" id="viz-paged-kv">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 01.1 // VIRTUAL MEMORY KV ALLOCATOR</span>
+              <h3 class="viz-title">Contiguous Pre-Allocation vs. Paged KV Block Table &amp; Copy-on-Write</h3>
+            </div>
+            <div class="btn-group">
+              <button class="seg-btn active" id="pkv-add" type="button">+ New Req</button>
+              <button class="seg-btn" id="pkv-step" type="button">+ Decode (+10)</button>
+              <button class="seg-btn" id="pkv-fork" type="button">Fork Beam (CoW)</button>
+              <button class="seg-btn" id="pkv-done" type="button">Complete Oldest</button>
+              <button class="seg-btn" id="pkv-reset" type="button">Reset</button>
+            </div>
           </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="cp-prompt">
-              <span>Incoming Prompt (S)</span>
-              <span class="ctrl-val" id="cp-prompt-val">3072 tok</span>
-            </label>
-            <input class="ctrl-range" id="cp-prompt" type="range" min="1024" max="6144" step="512" value="3072" />
-          </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="cp-batch">
-              <span>Active Decode Batch (B)</span>
-              <span class="ctrl-val" id="cp-batch-val">B = 8</span>
-            </label>
-            <input class="ctrl-range" id="cp-batch" type="range" min="2" max="16" step="2" value="8" />
-          </div>
+          <div class="viz-stage" id="paged-kv-stage"></div>
+          <div class="viz-metrics" id="paged-kv-metrics"></div>
+          <div class="viz-footnote" id="paged-kv-log"></div>
         </div>
 
-        <div class="viz-stage">
-          <canvas class="viz-canvas" id="chunked-canvas" aria-label="Scheduler execution Gantt chart comparing Prefill-First, Decode-First, and Chunked Prefill"></canvas>
-        </div>
-        <div class="viz-metrics" id="cp-metrics"></div>
-        <div class="viz-footnote" id="cp-footnote"></div>
-      </div>
+        <aside class="sidenote">
+          <strong>Reproducing CoW Split</strong>
+          Click <code>+ New Req</code> until Contiguous OOMs at 4 sequences, then click <code>Fork Beam (CoW)</code> (0 blocks copied, emerald <code>COWx2</code>). Clicking <code>+ Decode (+10)</code> copies only the mutated tail block while prefix blocks stay shared.
+        </aside>
 
-      <h2>8. Live <code>/inferz</code> Profiler, Perfetto &amp; Benchmark Telemetry</h2>
-      <p>
-        You cannot optimize what you cannot attribute to hardware counters. <code>infercore</code> embeds a zero-overhead ring-buffer telemetry exporter accessible at <code>GET /inferz</code> and exportable to <strong>Perfetto JSON</strong>: every scheduler iteration records phase (<code>prefill</code>, <code>decode</code>, <code>hybrid</code>), active token count, KV block occupancy, Radix hit ratio, wall-clock duration, achieved FLOP/s, and achieved memory GB/s—automatically tagging whether each step was <strong>compute-bound</strong>, <strong>memory-BW-bound</strong>, or <strong>scheduler/launch-bound</strong>.
-      </p>
+        <h2>5. Prefix KV Reuse: Compressed Radix Trees</h2>
+        <p>
+          Multi-turn agents, tool-calling loops, and RAG queries repeatedly send identical 2K&ndash;16K token system prompts and document contexts. Freeing a request's KV blocks upon completion discards reusable prefill work that the next turn will recompute milliseconds later.
+        </p>
+        <p>
+          <code>infercore</code> retains completed KV pages in a compressed <strong>Radix Tree</strong> (prefix trie collapsing single-child chains into multi-block edges). On request arrival, longest-prefix matching reuses every matching physical page at zero FLOP cost, splitting edges atomically when a new prompt diverges mid-edge. Active requests pin their ancestry via <code>ref &gt; 0</code>; completed branches drop to <code>ref == 0</code> and remain cached until pool pressure triggers $O(1)$ LRU leaf eviction.
+        </p>
 
-      <!-- DYNAMIC BENCHMARK PANEL (NO FABRICATED NUMBERS) -->
-      <div class="bench-panel" data-benchmark-project="infercore">
-        <div class="bench-head">
-          <div>
-            <strong style="font-size:0.95rem;">Empirical Benchmark Status · <code>infercore</code></strong>
-            <div style="font-size:0.78rem;color:var(--ink-muted);">Auto-populated from <code>assets/data/benchmarks.json</code> &larr; <code>infercore/benchmarks/results/summary.json</code></div>
+        <!-- INTERACTIVE LAB 2: RADIX TREE -->
+        <div class="viz-card" id="viz-radix-cache">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 01.2 // RADIX PREFIX CACHE STEPPER</span>
+              <h3 class="viz-title">Longest-Prefix Matching, Atomic Edge Splits &amp; LRU Leaf Eviction</h3>
+            </div>
+            <div class="ctrl-group" style="min-width:190px;">
+              <label class="ctrl-label" for="radix-cap">
+                <span>Pool Capacity</span>
+                <span class="ctrl-val" id="radix-cap-val">12 blks</span>
+              </label>
+              <input class="ctrl-range" id="radix-cap" type="range" min="6" max="20" step="1" value="12" />
+            </div>
           </div>
-          <span class="pill pill-amber" data-bench-status>PENDING HARDWARE RUN</span>
+          <div class="viz-presets">
+            <span>WORKLOAD TRACE:</span>
+            <button class="seg-btn" type="button" data-radix-preset="agent1">1. Agent Turn 1</button>
+            <button class="seg-btn" type="button" data-radix-preset="agent2">2. Agent Turn 2 (Hit)</button>
+            <button class="seg-btn" type="button" data-radix-preset="rag1">3. RAG Query (Split)</button>
+            <button class="seg-btn" type="button" data-radix-preset="code1">4. Code Task (Split SYS)</button>
+            <button class="seg-btn" type="button" data-radix-preset="evict1">5. New Tenant (LRU Evict)</button>
+            <button class="seg-btn" type="button" id="radix-pin">Toggle Pin</button>
+            <button class="seg-btn" type="button" id="radix-reset">Reset</button>
+          </div>
+          <div class="viz-stage" id="radix-svg-stage"></div>
+          <div class="viz-metrics" id="radix-metrics"></div>
+          <div class="viz-footnote" id="radix-log"></div>
         </div>
-        <div class="bench-grid"></div>
-      </div>
 
-      <p>
-        Chunked prefill takes a single node remarkably close to its theoretical ceiling—yet at cluster scale, one fundamental tension remains: Prefill wants high-FLOP compute-heavy nodes with small KV pools, while Decode wants massive memory bandwidth and large KV capacity. In <a href="kvmesh-disaggregated-serving-fabric.html">Essay 02: <code>kvmesh</code></a>, we break single-node physics completely by disaggregating Prefill and Decode across a zero-copy KV fabric.
-      </p>
+        <h2>6. Sarathi Chunked Prefill &amp; Token-Budget Scheduling</h2>
+        <p>
+          When an incoming prompt misses the Radix cache, monolithic Prefill-First admission freezes every active decode user for the full prefill duration, while Decode-First starves TTFT and still triggers a stall once prefill runs. <code>infercore</code> implements a <strong>Sarathi-style token-budget scheduler</strong> enforcing a hard cap $C$ on total tokens executed per forward pass:
+        </p>
+        <div class="math-block" data-eq="3">
+          $$N_{\text{iter}} = B_{\text{decode}} + \min\!\big(S_{\text{rem}},\; C - B_{\text{decode}}\big) \le C$$
+        </div>
+        <p>
+          Every iteration packs all $B_{\text{decode}}$ active single-token decodes first, then fills the remaining budget with a slice of the incoming prompt. Because decode already streams model weights out of HBM, piggybacking prefill tokens onto the same weight read executes prefill on idle Tensor Cores while holding inter-token latency smoothly beneath the 50 ms interactive budget.
+        </p>
 
-      <nav class="essay-nav" aria-label="Essay Navigation">
-        <a class="essay-nav-card" href="ai-systems-roofline-playbook.html">
-          <div class="essay-nav-dir">&larr; Previous Essay</div>
-          <div class="essay-nav-title">00. The AI Systems Roofline Playbook</div>
-        </a>
-        <a class="essay-nav-card" href="kvmesh-disaggregated-serving-fabric.html">
-          <div class="essay-nav-dir">Next Essay &rarr;</div>
-          <div class="essay-nav-title">02. Building kvmesh: Disaggregated P/D Serving &amp; Tiered KV Fabric</div>
-        </a>
-      </nav>
-    </article>
+        <!-- INTERACTIVE LAB 3: CHUNKED PREFILL -->
+        <div class="viz-card" id="viz-chunked-prefill">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 01.3 // SLO-AWARE CONTINUOUS BATCHING</span>
+              <h3 class="viz-title">Prefill-First vs. Decode-First vs. Sarathi Chunked Prefill Gantt</h3>
+            </div>
+            <div class="btn-group">
+              <button class="seg-btn" type="button" data-cp-mode="prefill_first">Prefill-First</button>
+              <button class="seg-btn" type="button" data-cp-mode="decode_first">Decode-First</button>
+              <button class="seg-btn active" type="button" data-cp-mode="chunked">Sarathi Chunked</button>
+            </div>
+          </div>
 
-    <aside class="toc-sidebar" aria-label="Table of Contents">
-      <div class="toc-title">On This Page</div>
-      <ul class="toc-list" id="toc-list"></ul>
-      <div class="toc-repo-box">
-        <div class="toc-title" style="margin-bottom:6px;">Open-Source Code</div>
-        <p>C++20 engine, Metal/AMX/CUDA kernels, unit tests &amp; ASan builds.</p>
-        <a class="btn btn-primary btn-sm" style="width:100%; justify-content:center;" href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore on GitHub &nearr;</a>
-      </div>
-    </aside>
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cp-chunk">
+                <span>Chunk Token Budget (C)</span>
+                <span class="ctrl-val" id="cp-chunk-val">512 TOK</span>
+              </label>
+              <input class="ctrl-range" id="cp-chunk" type="range" min="128" max="2048" step="128" value="512" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cp-prompt">
+                <span>Incoming Prompt (S)</span>
+                <span class="ctrl-val" id="cp-prompt-val">3072 TOK</span>
+              </label>
+              <input class="ctrl-range" id="cp-prompt" type="range" min="1024" max="6144" step="512" value="3072" />
+            </div>
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="cp-batch">
+                <span>Active Decode Batch (B)</span>
+                <span class="ctrl-val" id="cp-batch-val">B = 8</span>
+              </label>
+              <input class="ctrl-range" id="cp-batch" type="range" min="2" max="16" step="2" value="8" />
+            </div>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="chunked-canvas" aria-label="Scheduler execution Gantt chart comparing Prefill-First, Decode-First, and Chunked Prefill"></canvas>
+          </div>
+          <div class="viz-metrics" id="cp-metrics"></div>
+          <div class="viz-footnote" id="cp-footnote"></div>
+        </div>
+
+        <h2>7. Live <code>/inferz</code> Profiler &amp; Empirical Benchmark Feed</h2>
+        <p>
+          Every scheduler tick writes a fixed-size telemetry sample into a lock-free ring exposed at <code>GET /inferz</code> and exportable as a Perfetto Chrome Trace JSON. Each step records phase breakdown, KV occupancy, Radix hit ratio, wall duration, achieved FLOP/s, and achieved memory GB/s—attributing steps directly to compute, bandwidth, or launch overhead.
+        </p>
+
+        <div class="bench-panel" data-benchmark-project="infercore">
+          <div class="bench-head">
+            <div>
+              <strong style="font-family:var(--font-mono);font-size:0.8rem;text-transform:uppercase;">Empirical Hardware Benchmark Ledger // <code>infercore</code></strong>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">Source: <code>assets/data/benchmarks.json</code> &larr; <code>infercore/benchmarks/results/summary.json</code></div>
+            </div>
+            <span class="spec-tag sig-bw" data-bench-status>PENDING HW RUN</span>
+          </div>
+          <div class="bench-grid"></div>
+        </div>
+
+        <h2>8. What Breaks at 100&times; Scale</h2>
+        <p>
+          A single-node engine hits hard architectural limits once concurrency and prompt lengths grow by two orders of magnitude:
+        </p>
+        <ul>
+          <li><strong>Chunked Prefill Re-Reads Prefix KV:</strong> Splitting a 32K prompt into 64 chunks of 512 tokens forces attention on chunk $k$ to re-read all prior $(k-1)$ chunks' KV blocks from HBM. For extremely long prompts ($S \ge 32\text{K}$), quadratic KV re-reads erode chunked prefill efficiency compared to dedicated Prefill nodes.</li>
+          <li><strong>Radix Cache Churn Under High-Entropy Prefixes:</strong> Workloads that inject per-request timestamps or UUIDs at token position 0 defeat prefix matching completely, turning the Radix tree into pure metadata overhead unless callers canonicalize static prompt prefixes ahead of dynamic fields.</li>
+          <li><strong>Single-Node Topology Coupling:</strong> Even with perfect chunking, Prefill and Decode still share one GPU memory pool and one Tensor Parallel degree. Breaking that coupling across a cluster requires physical Prefill&ndash;Decode disaggregation, covered in <a href="kvmesh-disaggregated-serving-fabric.html">ENG-002: <code>kvmesh</code></a>.</li>
+        </ul>
+
+        <nav class="essay-nav" aria-label="Monograph Navigation">
+          <a class="essay-nav-card" href="ai-systems-roofline-playbook.html">
+            <div class="essay-nav-dir">&larr; PREV // ENG-000</div>
+            <div class="essay-nav-title">The AI Systems Roofline Playbook</div>
+          </a>
+          <a class="essay-nav-card" href="kvmesh-disaggregated-serving-fabric.html">
+            <div class="essay-nav-dir">NEXT // ENG-002 &rarr;</div>
+            <div class="essay-nav-title">Building kvmesh: Disaggregated P/D Serving &amp; Tiered KV Fabric</div>
+          </a>
+        </nav>
+      </article>
+    </div>
   </div>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <div>&copy; Sandeep Alajangi · Press <kbd>T</kbd> to toggle light/dark mode</div>
+      <span>ENG-001 // INFERCORE &middot; PRESS <kbd>T</kbd> FOR PAPER/CARBON</span>
       <div class="footer-links">
-        <a href="../index.html">Home</a>
+        <a href="../index.html">Index</a>
         <a href="https://github.com/sandeep-alajangi/infercore" target="_blank" rel="noopener">infercore</a>
         <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener">LinkedIn</a>
       </div>

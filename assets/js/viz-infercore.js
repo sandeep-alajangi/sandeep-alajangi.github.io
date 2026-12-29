@@ -1,30 +1,30 @@
 /* ==========================================================================
-   Essay 01: infercore — 3 Interactive Systems Visualizers
-   1. PagedAttention Block Table & Fragmentation Simulator
-   2. Radix-Tree Prefix Cache Stepper (SVG)
-   3. Chunked Prefill Timeline & TTFT/TPOT Tradeoff Visualizer (HiDPI Canvas)
+   ENG-001: infercore — 3 Precision Systems Instruments
+   1. Paged KV Virtual Memory & Copy-on-Write Allocator
+   2. Radix-Tree Prefix Cache Stepper (Orthographic SVG)
+   3. Chunked Prefill Gantt Timeline & ITL SLO Monitor (HiDPI Canvas)
    ========================================================================== */
 
 (function () {
   'use strict';
 
   /* ------------------------------------------------------------------------
-     VIZ 1: PagedAttention Block Table & CoW Fragmentation Simulator
+     LAB 01: PagedAttention Block Table & CoW Fragmentation Simulator
      ------------------------------------------------------------------------ */
   function initPagedKV() {
     const root = document.getElementById('viz-paged-kv');
     if (!root) return;
 
     const BLOCK_SIZE = 16;
-    const TOTAL_BLOCKS = 32; // 512 total KV token slots
-    const CONTIG_RESERVE_BLOCKS = 8; // 128 max_seq_len per req in naive contiguous engine
+    const TOTAL_BLOCKS = 32; // 512 physical token slots
+    const CONTIG_RESERVE_BLOCKS = 8; // 128 max_seq_len contiguous reserve
 
-    const REQ_COLORS = ['#1a4b84', '#1b6b4c', '#8c5a18', '#c2410c', '#15606e', '#5b4b3a', '#355c7d', '#9a3412'];
+    const REQ_COLORS = ['#005A8D', '#0D7A49', '#D94E1F', '#B86800', '#385A7C', '#5C4D3C', '#2B6E68', '#8F3A1E'];
 
     let nextReqId = 1;
-    let pagedBlocks = []; // { ref: number, usedTokens: number, owners: Set<number>, cowCopy?: bool }
-    let requests = []; // { id, name, color, tokens, blocks: number[], active: bool, contigStart: number|null, oomContig: bool }
-    let contigPool = new Array(TOTAL_BLOCKS).fill(null); // null or { reqId, activeTokens }
+    let pagedBlocks = [];
+    let requests = [];
+    let contigPool = new Array(TOTAL_BLOCKS).fill(null);
     let cowSavedCount = 0;
     let lastLog = 'Initialized 32 physical KV blocks (16 tokens/block = 512 token slots).';
 
@@ -38,9 +38,9 @@
       }));
       contigPool = new Array(TOTAL_BLOCKS).fill(null);
       requests = [];
-      lastLog = 'Reset KV pool. Seeded 2 initial requests to compare Contiguous vs. Paged allocation.';
       addRequest(38);
       addRequest(22);
+      lastLog = 'Seeded R1 (38 tok) and R2 (22 tok). Compare reserved contiguous spans against on-demand paged blocks.';
       render();
     }
 
@@ -81,7 +81,7 @@
       const neededBlocks = Math.ceil(tokens / BLOCK_SIZE);
       const freeCount = pagedBlocks.filter((b) => b.ref === 0).length;
       if (freeCount < neededBlocks) {
-        lastLog = `Paged Pool full (${freeCount} free blocks < ${neededBlocks} needed). Complete/preempt a request first!`;
+        lastLog = `Paged pool exhausted (${freeCount} free blocks < ${neededBlocks} requested). Preempt or complete a sequence to reclaim blocks.`;
         render();
         return;
       }
@@ -103,7 +103,6 @@
         color,
         tokens,
         blocks,
-        active: true,
         contigStart: contigStart >= 0 ? contigStart : null,
         oomContig: contigStart < 0,
       };
@@ -111,14 +110,14 @@
       requests.push(req);
 
       lastLog = req.oomContig
-        ? `Added ${req.name} (${tokens} tok \u2192 ${neededBlocks} paged blocks). Contiguous allocator REJECTED (OOM: no ${CONTIG_RESERVE_BLOCKS}-block span)!`
-        : `Added ${req.name} (${tokens} tok). Paged allocated ${neededBlocks} blocks on demand; Contiguous reserved ${CONTIG_RESERVE_BLOCKS} blocks upfront.`;
+        ? `Admitted ${req.name} (${tokens} tok -> ${neededBlocks} paged blocks). Contiguous allocator rejected with OOM (no ${CONTIG_RESERVE_BLOCKS}-block contiguous span).`
+        : `Admitted ${req.name} (${tokens} tok). Paged allocator mapped ${neededBlocks} blocks on demand; contiguous allocator pinned ${CONTIG_RESERVE_BLOCKS} blocks upfront.`;
       render();
     }
 
     function stepDecode() {
       if (!requests.length) {
-        lastLog = 'No active requests. Click "+ New Request" first.';
+        lastLog = 'No active requests. Add a request to step token generation.';
         render();
         return;
       }
@@ -136,7 +135,6 @@
           const lastBlk = pagedBlocks[lastIdx];
 
           if (lastBlk && lastBlk.usedTokens < BLOCK_SIZE) {
-            // If shared (ref > 1), Copy-on-Write split before mutating!
             if (lastBlk.ref > 1) {
               const fresh = allocPagedBlock(req.id, lastBlk.usedTokens);
               if (fresh === -1) {
@@ -177,14 +175,14 @@
       });
 
       lastLog = oomHit
-        ? `Decode step hit physical KV block ceiling! Allocated ${newBlocks} blocks (${cowSplits} CoW splits). Preempt oldest to continue.`
-        : `Stepped +${stepTokens} decode tokens/seq: allocated ${newBlocks} new physical blocks${cowSplits ? ` (${cowSplits} Copy-on-Write tail splits!)` : ''}.`;
+        ? `Decode step hit physical pool ceiling after ${newBlocks} block allocations (${cowSplits} CoW splits). Preempt oldest sequence to free capacity.`
+        : `Stepped +${stepTokens} tokens per active sequence: allocated ${newBlocks} new physical blocks${cowSplits ? ` (${cowSplits} Copy-on-Write tail splits)` : ''}.`;
       render();
     }
 
     function forkCoW() {
       if (!requests.length) {
-        lastLog = 'Add a request before forking a beam!';
+        lastLog = 'Add a request before issuing a Copy-on-Write beam fork.';
         render();
         return;
       }
@@ -192,14 +190,12 @@
       const id = nextReqId++;
       const color = REQ_COLORS[(id - 1) % REQ_COLORS.length];
 
-      // Zero physical block copies! Bump refcount on all parent blocks.
       parent.blocks.forEach((bIdx) => {
         pagedBlocks[bIdx].ref++;
         pagedBlocks[bIdx].owners.add(id);
       });
       cowSavedCount += parent.blocks.length;
 
-      // Contiguous allocator must duplicate full contiguous reservation!
       const contigStart = findContigSlot(CONTIG_RESERVE_BLOCKS);
       const child = {
         id,
@@ -207,14 +203,13 @@
         color,
         tokens: parent.tokens,
         blocks: [...parent.blocks],
-        active: true,
         contigStart: contigStart >= 0 ? contigStart : null,
         oomContig: contigStart < 0,
       };
       if (child.contigStart !== null) syncContigUsage(child);
       requests.push(child);
 
-      lastLog = `Forked ${parent.name} \u2192 ${child.name} via Copy-on-Write: 0 blocks copied (${parent.blocks.length} physical blocks now ref>1).${child.oomContig ? ' Contiguous engine OOMed!' : ''}`;
+      lastLog = `Forked ${parent.name} -> ${child.name} via Copy-on-Write: 0 physical bytes copied (${parent.blocks.length} blocks incremented to ref>1).${child.oomContig ? ' Contiguous allocator OOMed.' : ''}`;
       render();
     }
 
@@ -238,7 +233,7 @@
           contigPool[req.contigStart + k] = null;
         }
       }
-      lastLog = `Completed ${req.name}: reclaimed ${freed} physical blocks (${req.blocks.length - freed} still retained by CoW siblings).`;
+      lastLog = `Completed ${req.name}: returned ${freed} blocks to free-list (${req.blocks.length - freed} retained by CoW siblings).`;
       render();
     }
 
@@ -247,7 +242,6 @@
       const metrics = document.getElementById('paged-kv-metrics');
       const logEl = document.getElementById('paged-kv-log');
 
-      // Compute Contiguous stats
       let contigReservedBlocks = 0;
       let contigActiveTokens = 0;
       contigPool.forEach((slot) => {
@@ -262,7 +256,6 @@
         : '0.0';
       const contigAdmitted = requests.filter((r) => !r.oomContig).length;
 
-      // Compute Paged stats
       let pagedUsedBlocks = 0;
       let pagedActiveSlots = 0;
       let sharedBlocks = 0;
@@ -281,14 +274,14 @@
       const contigCells = contigPool
         .map((slot, i) => {
           if (!slot) {
-            return `<div title="Block ${i}: Free" style="height:28px;border-radius:4px;border:1px dashed var(--border-strong);background:var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-family:var(--font-mono);">${i}</div>`;
+            return `<div title="Block ${i}: Free" style="height:26px;border:1px dashed var(--border-strong);background:var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-family:var(--font-mono);">${String(i).padStart(2, '0')}</div>`;
           }
           const fillPct = Math.round((slot.used / BLOCK_SIZE) * 100);
           const isEmptyWaste = slot.used === 0;
           return `
-            <div title="Block ${i} (R${slot.reqId}): ${slot.used}/${BLOCK_SIZE} tok" style="position:relative;height:28px;border-radius:4px;border:1px solid ${isEmptyWaste ? 'var(--crimson)' : slot.color};background:${isEmptyWaste ? 'repeating-linear-gradient(45deg, var(--crimson-soft), var(--crimson-soft) 4px, transparent 4px, transparent 8px)' : 'var(--bg)'};overflow:hidden;font-family:var(--font-mono);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;">
-              <div style="position:absolute;left:0;top:0;bottom:0;width:${fillPct}%;background:${slot.color};opacity:0.32;"></div>
-              <span style="position:relative;z-index:1;color:${isEmptyWaste ? 'var(--crimson)' : 'var(--ink)'};">${isEmptyWaste ? 'WASTE' : 'R' + slot.reqId}</span>
+            <div title="Block ${i} (R${slot.reqId}): ${slot.used}/${BLOCK_SIZE} tok" style="position:relative;height:26px;border:1px solid ${isEmptyWaste ? 'var(--sig-fault)' : slot.color};background:${isEmptyWaste ? 'repeating-linear-gradient(45deg, var(--sig-fault-soft), var(--sig-fault-soft) 3px, transparent 3px, transparent 6px)' : 'var(--bg-surface)'};overflow:hidden;font-family:var(--font-mono);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:600;">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${fillPct}%;background:${slot.color};opacity:0.26;"></div>
+              <span style="position:relative;z-index:1;color:${isEmptyWaste ? 'var(--sig-fault)' : 'var(--ink)'};">${isEmptyWaste ? 'IDLE' : 'R' + slot.reqId}</span>
             </div>
           `;
         })
@@ -297,16 +290,16 @@
       const pagedCells = pagedBlocks
         .map((blk, i) => {
           if (blk.ref === 0) {
-            return `<div title="Physical Block P${i}: Free" style="height:28px;border-radius:4px;border:1px dashed var(--border-strong);background:var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-family:var(--font-mono);">P${i}</div>`;
+            return `<div title="Physical Page P${i}: Free" style="height:26px;border:1px dashed var(--border-strong);background:var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-family:var(--font-mono);">P${String(i).padStart(2, '0')}</div>`;
           }
           const fillPct = Math.round((blk.usedTokens / BLOCK_SIZE) * 100);
           const firstOwner = Array.from(blk.owners)[0];
           const color = REQ_COLORS[(firstOwner - 1) % REQ_COLORS.length];
           const isShared = blk.ref > 1;
           return `
-            <div title="Physical Block P${i}: ${blk.usedTokens}/${BLOCK_SIZE} tok, ref=${blk.ref}" style="position:relative;height:28px;border-radius:4px;border:1.5px solid ${isShared ? 'var(--emerald)' : color};background:var(--bg);overflow:hidden;font-family:var(--font-mono);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;">
-              <div style="position:absolute;left:0;top:0;bottom:0;width:${fillPct}%;background:${isShared ? 'var(--emerald)' : color};opacity:0.32;"></div>
-              <span style="position:relative;z-index:1;color:var(--ink);">${isShared ? `CoW×${blk.ref}` : `P${i}`}</span>
+            <div title="Physical Page P${i}: ${blk.usedTokens}/${BLOCK_SIZE} tok, ref=${blk.ref}" style="position:relative;height:26px;border:1px solid ${isShared ? 'var(--sig-ok)' : color};background:var(--bg-surface);overflow:hidden;font-family:var(--font-mono);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:600;">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${fillPct}%;background:${isShared ? 'var(--sig-ok)' : color};opacity:0.26;"></div>
+              <span style="position:relative;z-index:1;color:var(--ink);">${isShared ? `COWx${blk.ref}` : `P${String(i).padStart(2, '0')}`}</span>
             </div>
           `;
         })
@@ -315,74 +308,74 @@
       const blockTableRows = requests
         .map(
           (r) => `
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;">
-            <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.color};"></span>
-            <strong style="color:var(--ink);min-width:92px;">${r.name}</strong>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10.5px;">
+            <span style="display:inline-block;width:8px;height:8px;background:${r.color};"></span>
+            <strong style="color:var(--ink);min-width:96px;">${r.name}</strong>
             <span style="color:var(--ink-muted);min-width:56px;">${r.tokens} tok</span>
             <span style="color:var(--ink-secondary);">[${r.blocks.map((b, li) => `L${li}&rarr;P${b}${pagedBlocks[b].ref > 1 ? '*' : ''}`).join(', ')}]</span>
-            ${r.oomContig ? '<span class="pill pill-crimson" style="margin-left:auto;font-size:10px;">Contig: OOM</span>' : ''}
+            ${r.oomContig ? '<span class="spec-tag sig-fault" style="margin-left:auto;">CONTIG OOM</span>' : ''}
           </div>
         `
         )
         .join('');
 
       stage.innerHTML = `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;">
-          <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <strong style="font-size:0.86rem;">Naive Contiguous Pre-Allocation</strong>
-              <span class="pill pill-crimson">${contigWastePct}% Internal Waste</span>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:1px;background:var(--border-strong);border:1px solid var(--border-strong);">
+          <div style="background:var(--bg-surface);padding:13px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+              <strong style="font-family:var(--font-mono);font-size:0.74rem;text-transform:uppercase;">Contiguous Pre-Allocation</strong>
+              <span class="spec-tag sig-fault">${contigWastePct}% WASTE</span>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:5px;">${contigCells}</div>
-            <div style="margin-top:10px;font-size:0.76rem;color:var(--ink-muted);">
-              Each request reserves ${CONTIG_RESERVE_BLOCKS} contiguous blocks (${CONTIG_RESERVE_BLOCKS * BLOCK_SIZE} max_seq_len). Striped red blocks are pinned but empty.
+            <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;">${contigCells}</div>
+            <div style="margin-top:9px;font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">
+              Fixed ${CONTIG_RESERVE_BLOCKS}-block (${CONTIG_RESERVE_BLOCKS * BLOCK_SIZE} max_seq_len) reservation per sequence. Hatched cells are pinned but idle.
             </div>
           </div>
 
-          <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <strong style="font-size:0.86rem;">infercore Paged KV Pool (CoW)</strong>
-              <span class="pill pill-emerald">${pagedWastePct}% Tail Waste</span>
+          <div style="background:var(--bg-surface);padding:13px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+              <strong style="font-family:var(--font-mono);font-size:0.74rem;text-transform:uppercase;">infercore Paged KV Pool (CoW)</strong>
+              <span class="spec-tag sig-ok">${pagedWastePct}% TAIL WASTE</span>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:5px;">${pagedCells}</div>
-            <div style="margin-top:10px;font-size:0.76rem;color:var(--ink-muted);">
-              Blocks allocated 1 at a time on demand. Emerald cells (<code>CoW&times;N</code>) are zero-copy shared across forked sequences.
+            <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;">${pagedCells}</div>
+            <div style="margin-top:9px;font-family:var(--font-mono);font-size:0.7rem;color:var(--ink-muted);">
+              On-demand 16-token pages. <code>COWxN</code> cells share physical memory across forked beams via reference counting.
             </div>
           </div>
         </div>
 
-        <div style="margin-top:14px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
-          <div style="font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;color:var(--ink-muted);margin-bottom:6px;font-weight:700;">
-            Per-Request Logical &rarr; Physical Block Tables (* = ref &gt; 1 Copy-on-Write shared)
+        <div style="margin-top:12px;background:var(--bg-surface);border:1px solid var(--border-strong);padding:10px 13px;">
+          <div style="font-family:var(--font-mono);font-size:0.68rem;text-transform:uppercase;color:var(--ink-muted);margin-bottom:6px;font-weight:600;">
+            Logical &rarr; Physical Block Tables (* denotes ref_count &gt; 1 shared CoW page)
           </div>
-          ${blockTableRows || '<div style="font-size:12px;color:var(--ink-muted);">No active requests.</div>'}
+          ${blockTableRows || '<div style="font-size:12px;color:var(--ink-muted);">No active sequences.</div>'}
         </div>
       `;
 
       metrics.innerHTML = `
         <div class="metric-box">
-          <div class="metric-k">Admitted Requests</div>
-          <div class="metric-v" style="color:var(--emerald)">${requests.length} <span style="font-size:0.78rem;color:var(--ink-muted)">(Contig: ${contigAdmitted})</span></div>
-          <div class="metric-sub">${requests.length - contigAdmitted} saved from contiguous OOM</div>
+          <div class="metric-k">Admitted Sequences</div>
+          <div class="metric-v" style="color:var(--sig-ok)">${requests.length} <span style="font-size:0.74rem;color:var(--ink-muted)">(Contig: ${contigAdmitted})</span></div>
+          <div class="metric-sub">${requests.length - contigAdmitted} spared from contiguous OOM</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">Paged Internal Waste</div>
-          <div class="metric-v" style="color:var(--emerald)">${pagedWastePct}%</div>
+          <div class="metric-v" style="color:var(--sig-ok)">${pagedWastePct}%</div>
           <div class="metric-sub">vs ${contigWastePct}% contiguous waste</div>
         </div>
         <div class="metric-box">
-          <div class="metric-k">Physical Pool Used</div>
+          <div class="metric-k">Physical Pages Used</div>
           <div class="metric-v">${pagedUsedBlocks} / ${TOTAL_BLOCKS}</div>
-          <div class="metric-sub">${TOTAL_BLOCKS - pagedUsedBlocks} blocks free for new tokens</div>
+          <div class="metric-sub">${TOTAL_BLOCKS - pagedUsedBlocks} free pages in O(1) stack</div>
         </div>
         <div class="metric-box">
-          <div class="metric-k">CoW Shared Blocks</div>
-          <div class="metric-v" style="color:var(--violet)">${sharedBlocks} active</div>
-          <div class="metric-sub">${cowSavedCount} block copies avoided total</div>
+          <div class="metric-k">CoW Shared Pages</div>
+          <div class="metric-v" style="color:var(--sig-orange)">${sharedBlocks} active</div>
+          <div class="metric-sub">${cowSavedCount} physical page copies avoided</div>
         </div>
       `;
 
-      logEl.innerHTML = `<strong>Allocator Event:</strong> ${lastLog}`;
+      logEl.innerHTML = `<strong>ALLOCATOR LOG:</strong> ${lastLog}`;
     }
 
     document.getElementById('pkv-add').addEventListener('click', () => addRequest());
@@ -395,33 +388,18 @@
   }
 
   /* ------------------------------------------------------------------------
-     VIZ 2: Radix-Tree Prefix Cache Stepper (SVG)
+     LAB 02: Radix-Tree Prefix Cache Stepper (Orthographic SVG)
      ------------------------------------------------------------------------ */
   function initRadixCache() {
     const root = document.getElementById('viz-radix-cache');
     if (!root) return;
 
     const PRESETS = {
-      agent1: {
-        label: 'Agent Turn 1',
-        tokens: ['SYS(16)', 'TOOLS(16)', 'USR_A(16)', 'ANS_A1(16)'],
-      },
-      agent2: {
-        label: 'Agent Turn 2 (Deep Hit)',
-        tokens: ['SYS(16)', 'TOOLS(16)', 'USR_A(16)', 'ANS_A1(16)', 'FOLLOWUP(16)'],
-      },
-      rag1: {
-        label: 'RAG Query (Splits TOOLS)',
-        tokens: ['SYS(16)', 'TOOLS(16)', 'DOC_7(16)', 'Q_RAG(16)'],
-      },
-      code1: {
-        label: 'Coding Task (Splits SYS)',
-        tokens: ['SYS(16)', 'CODE_ENV(16)', 'DIFF_1(16)'],
-      },
-      evict1: {
-        label: 'New Tenant (Triggers LRU Eviction)',
-        tokens: ['SQL_SYS(16)', 'SCHEMA(16)', 'JOIN_Q(16)', 'EXPLAIN(16)'],
-      },
+      agent1: { label: 'Agent Turn 1', tokens: ['SYS(16)', 'TOOLS(16)', 'USR_A(16)', 'ANS_A1(16)'] },
+      agent2: { label: 'Agent Turn 2 (Hit)', tokens: ['SYS(16)', 'TOOLS(16)', 'USR_A(16)', 'ANS_A1(16)', 'FOLLOWUP(16)'] },
+      rag1:   { label: 'RAG Query (Split)', tokens: ['SYS(16)', 'TOOLS(16)', 'DOC_7(16)', 'Q_RAG(16)'] },
+      code1:  { label: 'Code Task (Split SYS)', tokens: ['SYS(16)', 'CODE_ENV(16)', 'DIFF_1(16)'] },
+      evict1: { label: 'New Tenant (LRU Evict)', tokens: ['SQL_SYS(16)', 'SCHEMA(16)', 'JOIN_Q(16)', 'EXPLAIN(16)'] },
     };
 
     let capacityBlocks = 12;
@@ -432,28 +410,18 @@
     let rootNode = null;
     let lastHitIds = new Set();
     let lastNewIds = new Set();
-    let lastEvent = 'Empty Radix prefix cache. Click any workload prompt to insert and watch prefix sharing, node splitting, and LRU eviction.';
+    let lastEvent = 'Initialized Radix tree root sentinel.';
 
     function makeNode(segs, ref = 0) {
-      return {
-        id: nodeIdSeq++,
-        segs: [...segs], // each segment = 1 KV block (16 tokens)
-        children: [],
-        ref,
-        lastUsed: clock++,
-      };
+      return { id: nodeIdSeq++, segs: [...segs], children: [], ref, lastUsed: clock++ };
     }
 
     function countBlocks(node) {
-      let sum = node.segs.length;
-      node.children.forEach((c) => (sum += countBlocks(c)));
-      return sum;
+      return node.segs.length + node.children.reduce((s, c) => s + countBlocks(c), 0);
     }
 
     function countNodes(node) {
-      let sum = 1;
-      node.children.forEach((c) => (sum += countNodes(c)));
-      return sum;
+      return 1 + node.children.reduce((s, c) => s + countNodes(c), 0);
     }
 
     function reset() {
@@ -464,17 +432,14 @@
       rootNode = makeNode([], 1);
       lastHitIds.clear();
       lastNewIds.clear();
-      lastEvent = 'Initialized Radix tree with root sentinel. Inserted Agent Turn 1 to seed cache.';
       insertSequence(PRESETS.agent1.tokens, PRESETS.agent1.label);
     }
 
     function evictLRUIfNeeded() {
       const evictedNames = [];
       while (countBlocks(rootNode) > capacityBlocks) {
-        // Find unpinned (ref === 0) leaf with smallest lastUsed
         let victim = null;
         let victimParent = null;
-
         function dfs(node, parent) {
           if (node !== rootNode && node.children.length === 0 && node.ref === 0) {
             if (!victim || node.lastUsed < victim.lastUsed) {
@@ -485,10 +450,9 @@
           node.children.forEach((c) => dfs(c, node));
         }
         dfs(rootNode, null);
-
         if (!victim || !victimParent) break;
         victimParent.children = victimParent.children.filter((c) => c.id !== victim.id);
-        evictedNames.push(victim.segs.join('\u2192'));
+        evictedNames.push(victim.segs.join('->'));
       }
       return evictedNames;
     }
@@ -508,29 +472,24 @@
         const child = cur.children.find((c) => c.segs[0] === nextTok);
         if (!child) break;
 
-        // Longest common prefix along child.segs
         let k = 0;
         while (k < child.segs.length && idx + k < tokens.length && child.segs[k] === tokens[idx + k]) {
           k++;
         }
 
         if (k === child.segs.length) {
-          // Full edge match
           child.lastUsed = clock;
           lastHitIds.add(child.id);
           matchedSegs += k;
           idx += k;
           cur = child;
         } else {
-          // Partial edge match -> SPLIT edge!
           const prefixSegs = child.segs.slice(0, k);
           const suffixSegs = child.segs.slice(k);
-
           const splitNode = makeNode(prefixSegs, child.ref);
           splitNode.lastUsed = clock;
           child.segs = suffixSegs;
           splitNode.children.push(child);
-
           cur.children = cur.children.map((c) => (c.id === child.id ? splitNode : c));
           lastHitIds.add(splitNode.id);
           matchedSegs += k;
@@ -550,12 +509,11 @@
       }
 
       const evicted = evictLRUIfNeeded();
-
       totalReqTokens += tokens.length * 16;
       totalHitTokens += matchedSegs * 16;
 
       const hitPct = Math.round((matchedSegs / tokens.length) * 100);
-      lastEvent = `<strong>${label}:</strong> Matched <strong>${matchedSegs * 16}/${tokens.length * 16} tokens (${hitPct}% KV hit)</strong>, prefilled ${remaining.length * 16} new tokens.${didSplit ? ' <span style="color:var(--violet)">[Radix Edge Split]</span>' : ''}${evicted.length ? ` <span style="color:var(--crimson)">[LRU Evicted: ${evicted.join(', ')}]</span>` : ''}`;
+      lastEvent = `<strong>${label}:</strong> Matched <strong>${matchedSegs * 16}/${tokens.length * 16} tokens (${hitPct}% KV hit)</strong>; prefilled ${remaining.length * 16} suffix tokens.${didSplit ? ' [EDGE SPLIT]' : ''}${evicted.length ? ` [LRU EVICTED: ${evicted.join(', ')}]` : ''}`;
       render();
     }
 
@@ -563,13 +521,12 @@
       if (!rootNode.children.length) return;
       const target = rootNode.children[0];
       target.ref = target.ref > 0 ? 0 : 1;
-      // Also propagate pin to first leaf so user sees protection from LRU
       let leaf = target;
       while (leaf.children.length) leaf = leaf.children[0];
       leaf.ref = target.ref;
       lastEvent = target.ref > 0
-        ? `Pinned branch <code>${target.segs[0]}</code> (<code>ref=1</code>): protected from LRU eviction while request is in-flight.`
-        : `Unpinned branch <code>${target.segs[0]}</code> (<code>ref=0</code>): now eligible for LRU eviction under memory pressure.`;
+        ? `Pinned branch <code>${target.segs[0]}</code> (<code>ref=1</code>): exempt from LRU eviction while in flight.`
+        : `Unpinned branch <code>${target.segs[0]}</code> (<code>ref=0</code>): eligible for LRU leaf eviction under pool pressure.`;
       render();
     }
 
@@ -578,9 +535,8 @@
       const metrics = document.getElementById('radix-metrics');
       const logEl = document.getElementById('radix-log');
       const capLabel = document.getElementById('radix-cap-val');
-      capLabel.textContent = `${capacityBlocks} blocks (${capacityBlocks * 16} tok)`;
+      capLabel.textContent = `${capacityBlocks} blks (${capacityBlocks * 16} tok)`;
 
-      // Compute tree layout (simple leaf-counting x assignment)
       const positions = new Map();
       let leafCursor = 0;
 
@@ -601,12 +557,12 @@
       let maxDepth = 0;
       positions.forEach((p) => (maxDepth = Math.max(maxDepth, p.depth)));
 
-      const svgW = Math.max(660, leafCount * 175);
-      const svgH = Math.max(240, (maxDepth + 1) * 86 + 32);
+      const svgW = Math.max(680, leafCount * 180);
+      const svgH = Math.max(230, (maxDepth + 1) * 82 + 28);
 
       const toPx = (pos) => ({
         cx: ((pos.x + 0.5) / leafCount) * (svgW - 40) + 20,
-        cy: 34 + pos.depth * 84,
+        cy: 30 + pos.depth * 80,
       });
 
       let edgesSvg = '';
@@ -619,9 +575,11 @@
           const to = toPx(cp);
           const isHit = lastHitIds.has(c.id);
           const isNew = lastNewIds.has(c.id);
-          const stroke = isHit ? 'var(--emerald)' : isNew ? 'var(--accent)' : 'var(--border-strong)';
-          const sw = isHit || isNew ? 2.6 : 1.5;
-          edgesSvg += `<path d="M ${from.cx} ${from.cy + 20} C ${from.cx} ${(from.cy + to.cy) / 2}, ${to.cx} ${(from.cy + to.cy) / 2}, ${to.cx} ${to.cy - 22}" fill="none" stroke="${stroke}" stroke-width="${sw}" />`;
+          const stroke = isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--border-strong)';
+          const sw = isHit || isNew ? 2.2 : 1.2;
+          const midY = (from.cy + to.cy) / 2;
+          // Orthographic stepped connector
+          edgesSvg += `<polyline points="${from.cx},${from.cy + 19} ${from.cx},${midY} ${to.cx},${midY} ${to.cx},${to.cy - 20}" fill="none" stroke="${stroke}" stroke-width="${sw}" />`;
         });
       });
 
@@ -632,32 +590,32 @@
         const isHit = lastHitIds.has(n.id);
         const isNew = lastNewIds.has(n.id);
 
-        const label = isRoot ? 'ROOT (kv_pool)' : n.segs.join(' \u2192 ');
-        const boxW = Math.min(185, Math.max(106, label.length * 6.5 + 22));
+        const label = isRoot ? 'ROOT // KV_POOL' : n.segs.join(' -> ');
+        const boxW = Math.min(188, Math.max(114, label.length * 6.3 + 20));
         const stroke = isRoot
           ? 'var(--ink-muted)'
           : isHit
-            ? 'var(--emerald)'
+            ? 'var(--sig-ok)'
             : isNew
-              ? 'var(--accent)'
+              ? 'var(--sig-compute)'
               : n.ref > 0
-                ? 'var(--amber)'
+                ? 'var(--sig-bw)'
                 : 'var(--border-strong)';
         const fill = isHit
-          ? 'var(--emerald-soft)'
+          ? 'var(--sig-ok-soft)'
           : isNew
-            ? 'var(--accent-soft)'
-            : 'var(--bg-elevated)';
+            ? 'var(--sig-compute-soft)'
+            : 'var(--bg-surface)';
 
         const statusTag = isRoot
-          ? 'sentinel'
-          : `${n.segs.length} blk · ref=${n.ref}${isHit ? ' · HIT' : isNew ? ' · NEW' : ''}`;
+          ? 'SENTINEL'
+          : `${n.segs.length} BLK · REF=${n.ref}${isHit ? ' · HIT' : isNew ? ' · NEW' : ''}`;
 
         nodesSvg += `
-          <g transform="translate(${cx - boxW / 2}, ${cy - 21})">
-            <rect width="${boxW}" height="42" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isNew ? 2.2 : 1.4}" />
-            <text x="${boxW / 2}" y="17" text-anchor="middle" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--ink)">${label.length > 26 ? label.slice(0, 25) + '\u2026' : label}</text>
-            <text x="${boxW / 2}" y="33" text-anchor="middle" font-family="var(--font-mono)" font-size="9" fill="${isHit ? 'var(--emerald)' : isNew ? 'var(--accent)' : 'var(--ink-muted)'}">${statusTag}</text>
+          <g transform="translate(${cx - boxW / 2}, ${cy - 19})">
+            <rect width="${boxW}" height="38" rx="0" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isNew ? 1.8 : 1.2}" />
+            <text x="${boxW / 2}" y="15" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--ink)">${label.length > 26 ? label.slice(0, 25) + '...' : label}</text>
+            <text x="${boxW / 2}" y="30" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="${isHit ? 'var(--sig-ok)' : isNew ? 'var(--sig-compute)' : 'var(--ink-muted)'}">${statusTag}</text>
           </g>
         `;
       });
@@ -676,18 +634,18 @@
       metrics.innerHTML = `
         <div class="metric-box">
           <div class="metric-k">Cumulative Prefix Hit</div>
-          <div class="metric-v" style="color:var(--emerald)">${hitRate}%</div>
-          <div class="metric-sub">${totalHitTokens} / ${totalReqTokens} prompt tokens skipped</div>
+          <div class="metric-v" style="color:var(--sig-ok)">${hitRate}%</div>
+          <div class="metric-sub">${totalHitTokens} / ${totalReqTokens} prompt tok skipped</div>
         </div>
         <div class="metric-box">
-          <div class="metric-k">KV Cache Occupancy</div>
+          <div class="metric-k">KV Pool Occupancy</div>
           <div class="metric-v">${usedBlks} / ${capacityBlocks} blks</div>
-          <div class="metric-sub">${usedBlks * 16} cached tokens retained</div>
+          <div class="metric-sub">${usedBlks * 16} tokens retained in radix tree</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">Compressed Radix Nodes</div>
-          <div class="metric-v" style="color:var(--violet)">${countNodes(rootNode) - 1}</div>
-          <div class="metric-sub">Edges auto-split on partial prefix matches</div>
+          <div class="metric-v" style="color:var(--sig-orange)">${countNodes(rootNode) - 1}</div>
+          <div class="metric-sub">Edges split dynamically on divergence</div>
         </div>
       `;
       logEl.innerHTML = lastEvent;
@@ -695,8 +653,7 @@
 
     root.querySelectorAll('[data-radix-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-radix-preset');
-        const p = PRESETS[key];
+        const p = PRESETS[btn.getAttribute('data-radix-preset')];
         if (p) insertSequence(p.tokens, p.label);
       });
     });
@@ -713,7 +670,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     VIZ 3: Chunked Prefill Timeline & TTFT/TPOT Tradeoff Visualizer (Canvas)
+     LAB 03: Chunked Prefill Gantt Timeline & ITL SLO Monitor (HiDPI Canvas)
      ------------------------------------------------------------------------ */
   function initChunkedPrefill() {
     const root = document.getElementById('viz-chunked-prefill');
@@ -729,26 +686,21 @@
     const metricsEl = document.getElementById('cp-metrics');
     const noteEl = document.getElementById('cp-footnote');
 
-    let mode = 'chunked'; // 'prefill_first' | 'decode_first' | 'chunked'
+    let mode = 'chunked';
 
-    // Analytical step duration model (e.g., 8B FP16 on H100-class reference):
-    // Decode step for B active users: ~14ms base + 0.9ms * B
-    // Prefill tokens: ~0.042ms per prompt token (e.g., 4096 tok ~ 172ms)
-    // Piggyback hybrid batch saves weight reload (~0.78x overlap factor on decode overhead!)
     function simulate(policy, chunkBudget, promptLen, decodeBatch) {
       const decodeMs = 12 + decodeBatch * 1.1;
       const prefillRateMsPerTok = 0.042;
-      const arrivalMs = decodeMs * 2; // Long prompt arrives after 2 clean decode steps
+      const arrivalMs = decodeMs * 2;
       const totalHorizon = 420;
-      const sloTPOT = 50; // 50ms inter-token SLO
+      const sloTPOT = 50;
 
-      const events = []; // { start, end, type: 'decode'|'prefill'|'hybrid', label, tokens }
+      const events = [];
       const decodeCompletions = [];
       let t = 0;
 
-      // 2 initial decode steps before arrival
       for (let i = 0; i < 2; i++) {
-        events.push({ start: t, end: t + decodeMs, type: 'decode', label: `Dec(B=${decodeBatch})` });
+        events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})` });
         t += decodeMs;
         decodeCompletions.push(t);
       }
@@ -757,59 +709,47 @@
       let ttftMs = null;
 
       if (policy === 'prefill_first') {
-        // Monolithic prefill stalls all decode users!
         const pfDur = remPrompt * prefillRateMsPerTok;
-        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `FULL PREFILL (${promptLen} tok)` });
+        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `MONOLITHIC PREFILL (${promptLen})` });
         t += pfDur;
         ttftMs = t - arrivalMs;
-        remPrompt = 0;
-
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `Dec(B=${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
       } else if (policy === 'decode_first') {
-        // Active decode users keep taking priority for 8 decode steps before prefill gets admitted
         for (let i = 0; i < 7 && t < totalHorizon; i++) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `Dec(B=${decodeBatch})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch})` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
         const pfDur = remPrompt * prefillRateMsPerTok;
-        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `STARVED PREFILL (${promptLen} tok)` });
+        events.push({ start: t, end: t + pfDur, type: 'prefill', label: `QUEUED PREFILL (${promptLen})` });
         t += pfDur;
         ttftMs = t - arrivalMs;
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `Dec(B=${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
       } else {
-        // Sarathi-style Chunked Prefill: piggyback decode tokens with <= chunkBudget prefill tokens!
         while (remPrompt > 0) {
           const take = Math.min(remPrompt, chunkBudget);
-          // Shared weight load: step cost = decodeMs * 0.72 + take * prefillRateMsPerTok + 2ms sched
           const stepDur = decodeMs * 0.75 + take * prefillRateMsPerTok + 1.5;
-          events.push({
-            start: t,
-            end: t + stepDur,
-            type: 'hybrid',
-            label: `P(${take})+D(${decodeBatch})`,
-          });
+          events.push({ start: t, end: t + stepDur, type: 'hybrid', label: `P(${take})+D(${decodeBatch})` });
           t += stepDur;
           decodeCompletions.push(t);
           remPrompt -= take;
         }
         ttftMs = t - arrivalMs;
         while (t < totalHorizon) {
-          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `Dec(B=${decodeBatch + 1})` });
+          events.push({ start: t, end: t + decodeMs, type: 'decode', label: `DEC(${decodeBatch + 1})` });
           t += decodeMs;
           decodeCompletions.push(t);
         }
       }
 
-      // Compute Inter-Token Latencies (ITL)
       let maxITL = 0;
       let violations = 0;
       const itls = [];
@@ -820,16 +760,7 @@
         if (gap > sloTPOT) violations++;
       }
 
-      return {
-        events,
-        itls,
-        arrivalMs,
-        ttftMs,
-        maxITL,
-        violations,
-        sloTPOT,
-        horizon: Math.max(totalHorizon, t),
-      };
+      return { events, itls, arrivalMs, ttftMs, maxITL, violations, sloTPOT, horizon: Math.max(totalHorizon, t) };
     }
 
     function draw() {
@@ -837,8 +768,8 @@
       const promptLen = parseInt(promptSlider.value, 10);
       const decodeBatch = parseInt(batchSlider.value, 10);
 
-      chunkValEl.textContent = `${chunkBudget} tok`;
-      promptValEl.textContent = `${promptLen} tok`;
+      chunkValEl.textContent = `${chunkBudget} TOK`;
+      promptValEl.textContent = `${promptLen} TOK`;
       batchValEl.textContent = `B = ${decodeBatch}`;
 
       const sim = simulate(mode, chunkBudget, promptLen, decodeBatch);
@@ -848,119 +779,113 @@
       ctx.fillStyle = t.bg;
       ctx.fillRect(0, 0, w, h);
 
-      const pad = { top: 44, right: 20, bottom: 42, left: 20 };
+      const pad = { top: 40, right: 18, bottom: 38, left: 18 };
       const plotW = w - pad.left - pad.right;
       const maxT = sim.horizon;
       const xOf = (ms) => pad.left + (ms / maxT) * plotW;
 
-      // Time gridlines every 50ms
-      ctx.strokeStyle = t.border;
+      // Time axis grid
+      ctx.strokeStyle = t.gridMajor;
       ctx.lineWidth = 1;
-      ctx.font = `500 10px ${t.fontMono}`;
+      ctx.font = `500 9.5px ${t.fontMono}`;
       ctx.fillStyle = t.muted;
       ctx.textAlign = 'center';
       for (let ms = 0; ms <= maxT; ms += 50) {
         const x = xOf(ms);
         ctx.beginPath();
-        ctx.moveTo(x, pad.top - 8);
+        ctx.moveTo(x, pad.top - 6);
         ctx.lineTo(x, h - pad.bottom);
         ctx.stroke();
-        ctx.fillText(`${ms}ms`, x, h - pad.bottom + 16);
+        ctx.fillText(`${ms}ms`, x, h - pad.bottom + 15);
       }
 
-      // Legend at top
+      // Legend
       const legendItems = [
-        { color: t.amber, label: 'Decode Batch' },
-        { color: t.accent, label: 'Monolithic Prefill' },
-        { color: t.emerald, label: 'Hybrid Chunked (Prefill + Piggybacked Decode)' },
-        { color: t.crimson, label: 'TPOT > 50ms Stall' },
+        { color: t.sigBw, label: 'Decode Batch' },
+        { color: t.sigCompute, label: 'Monolithic Prefill' },
+        { color: t.sigOk, label: 'Hybrid Chunked (Prefill + Decode)' },
+        { color: t.sigFault, label: 'ITL > 50 ms SLO Breach' },
       ];
       let lx = pad.left;
-      ctx.font = `600 10.5px ${t.fontSans}`;
+      ctx.font = `500 10px ${t.fontMono}`;
       ctx.textAlign = 'left';
       legendItems.forEach((it) => {
         ctx.fillStyle = it.color;
-        ctx.fillRect(lx, 12, 10, 10);
+        ctx.fillRect(lx, 12, 9, 9);
         ctx.fillStyle = t.secondary;
-        ctx.fillText(it.label, lx + 15, 21);
-        lx += ctx.measureText(it.label).width + 32;
+        ctx.fillText(it.label, lx + 13, 20);
+        lx += ctx.measureText(it.label).width + 26;
       });
 
-      // Lane 1: GPU Execution Stream
-      const laneY = 66;
-      const laneH = 58;
+      // Lane 1: GPU Execution Stream (Perfetto-style square bars)
+      const laneY = 64;
+      const laneH = 54;
       ctx.fillStyle = t.muted;
-      ctx.font = `700 10px ${t.fontMono}`;
-      ctx.fillText('GPU EXECUTION TIMELINE (BATCH ITERATIONS)', pad.left, laneY - 8);
+      ctx.font = `600 9.5px ${t.fontMono}`;
+      ctx.fillText('TRACK 01 // GPU BATCH EXECUTION STREAM', pad.left, laneY - 8);
 
       sim.events.forEach((ev) => {
         const x1 = xOf(ev.start);
         const x2 = xOf(ev.end);
-        const bw = Math.max(2, x2 - x1 - 2);
-        const color =
-          ev.type === 'decode' ? t.amber : ev.type === 'prefill' ? t.accent : t.emerald;
+        const bw = Math.max(2, x2 - x1 - 1.5);
+        const color = ev.type === 'decode' ? t.sigBw : ev.type === 'prefill' ? t.sigCompute : t.sigOk;
 
         ctx.fillStyle = color;
-        ctx.globalAlpha = t.isDark ? 0.82 : 0.88;
-        ctx.beginPath();
-        ctx.roundRect(x1, laneY, bw, laneH, 5);
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.fillRect(x1, laneY, bw, laneH);
 
         if (bw > 44) {
           ctx.fillStyle = '#ffffff';
-          ctx.font = `700 9.5px ${t.fontMono}`;
+          ctx.font = `600 9px ${t.fontMono}`;
           ctx.textAlign = 'center';
-          ctx.fillText(ev.label, x1 + bw / 2, laneY + 33);
+          ctx.fillText(ev.label, x1 + bw / 2, laneY + 30);
         }
       });
 
       // Arrival Marker
       const arrX = xOf(sim.arrivalMs);
-      ctx.strokeStyle = t.violet;
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.strokeStyle = t.sigOrange;
+      ctx.lineWidth = 1.6;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(arrX, laneY - 14);
+      ctx.moveTo(arrX, laneY - 12);
       ctx.lineTo(arrX, h - pad.bottom);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.restore();
 
-      ctx.fillStyle = t.violet;
-      ctx.font = `700 10px ${t.fontMono}`;
+      ctx.fillStyle = t.sigOrange;
+      ctx.font = `600 9.5px ${t.fontMono}`;
       ctx.textAlign = 'left';
-      ctx.fillText(`Prompt Arrives (${promptLen} tok)`, arrX + 5, laneY - 8);
+      ctx.fillText(`ARRIVAL (${promptLen} TOK)`, arrX + 5, laneY - 8);
 
       // Lane 2: Active Decode User Inter-Token Latency (ITL)
-      const itlY = 166;
+      const itlY = 160;
       const itlH = 44;
       ctx.fillStyle = t.muted;
-      ctx.font = `700 10px ${t.fontMono}`;
+      ctx.font = `600 9.5px ${t.fontMono}`;
       ctx.textAlign = 'left';
-      ctx.fillText('ACTIVE DECODE USER INTER-TOKEN LATENCY (SLO \u2264 50 ms)', pad.left, itlY - 8);
+      ctx.fillText('TRACK 02 // ACTIVE DECODE INTER-TOKEN LATENCY (SLO <= 50 MS)', pad.left, itlY - 8);
 
       sim.itls.forEach((seg) => {
         const x1 = xOf(seg.from);
         const x2 = xOf(seg.to);
-        const bw = Math.max(2, x2 - x1 - 2);
+        const bw = Math.max(2, x2 - x1 - 1.5);
         const bad = seg.gap > sim.sloTPOT;
 
-        ctx.fillStyle = bad ? t.crimson : t.emerald;
-        ctx.globalAlpha = bad ? 0.25 : 0.18;
-        ctx.beginPath();
-        ctx.roundRect(x1, itlY, bw, itlH, 4);
-        ctx.fill();
+        ctx.fillStyle = bad ? t.sigFault : t.sigOk;
+        ctx.globalAlpha = bad ? 0.22 : 0.16;
+        ctx.fillRect(x1, itlY, bw, itlH);
         ctx.globalAlpha = 1;
 
-        ctx.strokeStyle = bad ? t.crimson : t.emerald;
-        ctx.lineWidth = bad ? 2 : 1.2;
-        ctx.stroke();
+        ctx.strokeStyle = bad ? t.sigFault : t.sigOk;
+        ctx.lineWidth = bad ? 1.8 : 1.1;
+        ctx.strokeRect(x1, itlY, bw, itlH);
 
-        if (bw > 30) {
-          ctx.fillStyle = bad ? t.crimson : t.emerald;
-          ctx.font = `700 10px ${t.fontMono}`;
+        if (bw > 28) {
+          ctx.fillStyle = bad ? t.sigFault : t.sigOk;
+          ctx.font = `600 9.5px ${t.fontMono}`;
           ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(seg.gap)}ms`, x1 + bw / 2, itlY + 26);
+          ctx.fillText(`${Math.round(seg.gap)}ms`, x1 + bw / 2, itlY + 25);
         }
       });
 
@@ -968,32 +893,32 @@
       metricsEl.innerHTML = `
         <div class="metric-box">
           <div class="metric-k">Incoming Request TTFT</div>
-          <div class="metric-v" style="color:var(--accent)">${Math.round(sim.ttftMs)} ms</div>
+          <div class="metric-v" style="color:var(--sig-compute)">${Math.round(sim.ttftMs)} ms</div>
           <div class="metric-sub">${promptLen} prompt tokens processed</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">Max Decode ITL (P99 TPOT)</div>
-          <div class="metric-v" style="color:${sloPass ? 'var(--emerald)' : 'var(--crimson)'}">${Math.round(sim.maxITL)} ms</div>
-          <div class="metric-sub">Target interactive SLO &le; 50 ms</div>
+          <div class="metric-v" style="color:${sloPass ? 'var(--sig-ok)' : 'var(--sig-fault)'}">${Math.round(sim.maxITL)} ms</div>
+          <div class="metric-sub">Interactive SLO budget &le; 50 ms</div>
         </div>
         <div class="metric-box">
           <div class="metric-k">TPOT SLO Breaches</div>
-          <div class="metric-v" style="color:${sim.violations === 0 ? 'var(--emerald)' : 'var(--crimson)'}">${sim.violations}</div>
-          <div class="metric-sub">${sim.violations === 0 ? 'Smooth token stream' : 'Visible generation stutter!'}</div>
+          <div class="metric-v" style="color:${sim.violations === 0 ? 'var(--sig-ok)' : 'var(--sig-fault)'}">${sim.violations}</div>
+          <div class="metric-sub">${sim.violations === 0 ? 'Uninterrupted decode stream' : 'Active users stalled mid-stream'}</div>
         </div>
         <div class="metric-box">
-          <div class="metric-k">Scheduling Verdict</div>
-          <div class="metric-v" style="color:${sloPass ? 'var(--emerald)' : 'var(--amber)'}">${sloPass ? 'SLO COMPLIANT' : 'INTERFERENCE'}</div>
+          <div class="metric-k">Scheduler Verdict</div>
+          <div class="metric-v" style="color:${sloPass ? 'var(--sig-ok)' : 'var(--sig-bw)'}">${sloPass ? 'SLO COMPLIANT' : 'INTERFERENCE'}</div>
           <div class="metric-sub">${mode === 'chunked' ? `Budget C=${chunkBudget} tok/iter` : mode.replace('_', '-')}</div>
         </div>
       `;
 
       noteEl.innerHTML =
         mode === 'chunked'
-          ? `<strong>Sarathi Piggybacking:</strong> Splitting the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the <em>same weight load</em>, keeping every inter-token gap bounded while sustaining high compute utilization.`
+          ? `<strong>Sarathi Compute Piggybacking:</strong> Slicing the ${promptLen}-token prefill into &le;${chunkBudget}-token chunks lets active decode requests ride along on the same HBM weight load, keeping inter-token latency bounded while amortizing Tensor Core compute.`
           : mode === 'prefill_first'
-            ? `<strong>Generation Stall Exposed:</strong> Admitting the entire ${promptLen}-token prefill atomically freezes all ${decodeBatch} active decode streams for <strong>${Math.round(sim.maxITL)} ms</strong>—shattering the 50 ms interactive TPOT SLO.`
-            : `<strong>Prefill Starvation Exposed:</strong> Prioritizing decode steps delays the incoming request's TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> and still stalls decodes once the monolithic prefill eventually runs.`;
+            ? `<strong>Prefill-First Interference:</strong> Admitting all ${promptLen} prompt tokens atomically freezes all ${decodeBatch} active decode streams for <strong>${Math.round(sim.maxITL)} ms</strong>, breaching the 50 ms TPOT SLO.`
+            : `<strong>Decode-First Starvation:</strong> Deferring prefill inflates incoming TTFT to <strong>${Math.round(sim.ttftMs)} ms</strong> while still stalling decode streams once the monolithic prefill executes.`;
     }
 
     root.querySelectorAll('[data-cp-mode]').forEach((btn) => {
