@@ -168,7 +168,97 @@
       batchIdx: 0, // B = 1 to open directly on the H100 B=1 failure symptom
       ctxIdx: 3,   // 4K
       hover: null, // { x, y }
+      browserProbe: null, // { gbs, gflops, tflops, ridgeAI, ms }
     };
+
+    const benchBtn = document.getElementById('rf-bench-btn');
+
+    function runBrowserSiliconProbe() {
+      if (benchBtn) {
+        benchBtn.disabled = true;
+        benchBtn.textContent = 'PROBING STREAM + SGEMM...';
+      }
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          // 1. Float64Array STREAM Triad (~100ms, 24 MiB working set exceeds per-core L2)
+          const N = 1048576; // 1M doubles = 8 MiB per array -> 24 MiB total
+          const a = new Float64Array(N);
+          const b = new Float64Array(N);
+          const c = new Float64Array(N);
+          for (let i = 0; i < N; i++) {
+            b[i] = 1.0 + (i & 7) * 0.125;
+            c[i] = 2.0 - (i & 3) * 0.25;
+          }
+          const scalar = 3.14159265;
+          let sink = 0;
+          const t0 = performance.now();
+          let streamIters = 0;
+          while (performance.now() - t0 < 100 || streamIters < 2) {
+            for (let i = 0; i < N; i++) {
+              a[i] = b[i] + scalar * c[i];
+            }
+            sink += a[(streamIters * 997) & (N - 1)];
+            streamIters++;
+          }
+          const streamMs = Math.max(0.1, performance.now() - t0);
+          // 3 arrays * 8 bytes/double = 24 bytes/elem
+          const measuredGBs = (streamIters * N * 24) / (streamMs / 1000) / 1e9;
+
+          // 2. Tiled Float32 64x64 SGEMM (~100ms, 4x unrolled inner loop)
+          const M = 64;
+          const matA = new Float32Array(M * M);
+          const matB = new Float32Array(M * M);
+          const matC = new Float32Array(M * M);
+          for (let i = 0; i < M * M; i++) {
+            matA[i] = ((i % 13) - 6) * 0.1;
+            matB[i] = ((i % 11) - 5) * 0.1;
+          }
+          const t1 = performance.now();
+          let gemmIters = 0;
+          while (performance.now() - t1 < 100 || gemmIters < 4) {
+            for (let i = 0; i < M; i++) {
+              const iOff = i * M;
+              for (let k = 0; k < M; k++) {
+                const aik = matA[iOff + k];
+                const kOff = k * M;
+                for (let j = 0; j < M; j += 4) {
+                  matC[iOff + j] += aik * matB[kOff + j];
+                  matC[iOff + j + 1] += aik * matB[kOff + j + 1];
+                  matC[iOff + j + 2] += aik * matB[kOff + j + 2];
+                  matC[iOff + j + 3] += aik * matB[kOff + j + 3];
+                }
+              }
+            }
+            sink += matC[(gemmIters * 31) & (M * M - 1)];
+            gemmIters++;
+          }
+          const gemmMs = Math.max(0.1, performance.now() - t1);
+          const flopsPerMatmul = 2 * M * M * M;
+          const measuredGflops = (gemmIters * flopsPerMatmul) / (gemmMs / 1000) / 1e9;
+          const measuredTflops = measuredGflops / 1000;
+          const ridgeAI = measuredGflops / Math.max(0.01, measuredGBs);
+
+          // Anti-DCE sink anchor
+          if (sink === -999999999) console.log(sink);
+
+          state.browserProbe = {
+            gbs: measuredGBs,
+            gflops: measuredGflops,
+            tflops: measuredTflops,
+            ridgeAI,
+            ms: Math.round(streamMs + gemmMs),
+          };
+
+          if (benchBtn) {
+            benchBtn.disabled = false;
+            benchBtn.textContent = `RE-BENCH (${measuredGflops.toFixed(1)} GF/S · ${measuredGBs.toFixed(1)} GB/S)`;
+          }
+          draw();
+        }, 16);
+      });
+    }
+
+    window.runSiliconRooflineProbe = runBrowserSiliconProbe;
 
     let lastGeom = null;
     let lastRes = null;
@@ -231,7 +321,7 @@
 
       const minXLog = -0.3;
       const maxXLog = 4.3;
-      const minYLog = -0.3;
+      const minYLog = state.browserProbe ? -3.0 : -0.3; // Extend down to 1 GFLOP/s (1e-3 TF/s) when JS probe active
       const maxYLog = Math.max(2.0, Math.ceil(Math.log10(Math.max(res.peakTflops * 2.2, 60)) * 2) / 2);
 
       const xOf = (ai) => {
@@ -239,7 +329,8 @@
         return pad.left + ((lx - minXLog) / (maxXLog - minXLog)) * plotW;
       };
       const yOf = (tf) => {
-        const ly = Math.min(maxYLog, Math.max(minYLog, Math.log10(Math.max(0.5, tf))));
+        const floorVal = Math.pow(10, minYLog);
+        const ly = Math.min(maxYLog, Math.max(minYLog, Math.log10(Math.max(floorVal, tf))));
         return pad.top + plotH - ((ly - minYLog) / (maxYLog - minYLog)) * plotH;
       };
       const invX = (px) => Math.pow(10, minXLog + ((px - pad.left) / plotW) * (maxXLog - minXLog));
@@ -256,7 +347,7 @@
       // Minor log-decade gridlines (2..9 x 10^p)
       ctx.strokeStyle = t.gridMinor;
       ctx.lineWidth = 1;
-      for (let p = -1; p <= 4; p++) {
+      for (let p = -3; p <= 4; p++) {
         for (let m = 2; m <= 9; m++) {
           const xv = m * Math.pow(10, p);
           const lx = Math.log10(xv);
@@ -296,7 +387,8 @@
         ctx.fillText(val >= 1000 ? `${val / 1000}k` : String(val), x, pad.top + plotH + 16);
       }
 
-      for (let p = 0; p <= Math.floor(maxYLog); p++) {
+      const startYPow = state.browserProbe ? -3 : 0;
+      for (let p = startYPow; p <= Math.floor(maxYLog); p++) {
         const val = Math.pow(10, p);
         const y = yOf(val);
         ctx.beginPath();
@@ -304,7 +396,13 @@
         ctx.lineTo(pad.left + plotW, y);
         ctx.stroke();
         ctx.textAlign = 'right';
-        ctx.fillText(val >= 1000 ? `${val / 1000}k` : String(val), pad.left - 8, y + 3.5);
+        const lbl =
+          val >= 1000
+            ? `${val / 1000}k`
+            : val >= 1
+              ? String(val)
+              : `${Math.round(val * 1000)}G`;
+        ctx.fillText(lbl, pad.left - 8, y + 3.5);
       }
 
       // Plot frame border
@@ -511,6 +609,35 @@
         true
       );
 
+      // Live Visitor Browser Roofline Overlay (when [BENCH MY SILICON · 200MS] executed)
+      if (state.browserProbe) {
+        const bp = state.browserProbe;
+        ctx.save();
+        ctx.strokeStyle = t.sigOk;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const ai = Math.pow(10, minXLog + (i / 100) * (maxXLog - minXLog));
+          const tf = Math.min(bp.tflops, (bp.gbs * ai) / 1000);
+          const px = xOf(ai);
+          const py = yOf(tf);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        drawMarker(
+          Math.max(0.6, bp.ridgeAI),
+          bp.tflops,
+          t.sigOk,
+          `YOUR BROWSER (JS 1T)`,
+          `${bp.gflops.toFixed(1)} GF/s · ${bp.gbs.toFixed(1)} GB/s (${bp.ms}ms)`,
+          false
+        );
+      }
+
       // Interactive Crosshair Cursor Overlay
       if (
         state.hover &&
@@ -577,7 +704,11 @@
         </div>
       `;
 
-      noteEl.innerHTML = `<strong>Hardware Model (${res.hw.name}, ${Math.round(res.eff * 100)}% sustained efficiency):</strong> ${res.hw.note} W4A16 weights occupy 0.5625 B/param (INT4 + g128 FP16 scales) and dequantize into FP16 activations, capping matmuls at the FP16 Tensor Core ceiling. Hollow red dots along the amber batch sweep (B = 1&rarr;256) mark batch sizes exceeding 85% of a single chip's GiB capacity.`;
+      const probeNote = state.browserProbe
+        ? ` <strong style="color:var(--sig-ok);">Measured Browser JS Engine (1-thread Float64 STREAM + Float32 SGEMM, ${state.browserProbe.ms} ms):</strong> ${state.browserProbe.gflops.toFixed(2)} GFLOP/s, ${state.browserProbe.gbs.toFixed(2)} GB/s (ridge ${state.browserProbe.ridgeAI.toFixed(2)} FLOP/B; single-thread JS throughput, not native SIMD/GPU peak).`
+        : '';
+
+      noteEl.innerHTML = `<strong>Hardware Model (${res.hw.name}, ${Math.round(res.eff * 100)}% sustained efficiency):</strong> ${res.hw.note} W4A16 weights occupy 0.5625 B/param (INT4 + g128 FP16 scales) and dequantize into FP16 activations, capping matmuls at the FP16 Tensor Core ceiling. Hollow red dots along the amber batch sweep (B = 1&rarr;256) mark batch sizes exceeding 85% of a single chip's GiB capacity.${probeNote}`;
     }
 
     // Bind segmented switches
@@ -642,9 +773,20 @@
       draw();
     });
 
+    if (benchBtn) {
+      benchBtn.addEventListener('click', runBrowserSiliconProbe);
+    }
+
     window.addEventListener('resize', draw);
     window.addEventListener('themechange', draw);
     draw();
+
+    if (window.location.hash === '#bench-silicon') {
+      setTimeout(() => {
+        root.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        runBrowserSiliconProbe();
+      }, 120);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', initRooflineExplorer);

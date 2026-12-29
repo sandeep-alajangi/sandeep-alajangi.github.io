@@ -468,6 +468,270 @@
     requestAnimationFrame(tick);
   }
 
+  /* ========================================================================
+     [⌘K] Oxide Engineering Command Palette & Toggleable /inferz Drawer
+     ======================================================================== */
+  function initCommandPalette() {
+    const base = document.documentElement.getAttribute('data-asset-root') || '';
+
+    // Mount crisp [⌘K] button right before the theme toggle on every page
+    document.querySelectorAll('.nav-links').forEach((nav) => {
+      if (!nav.querySelector('[data-cmdk-open]')) {
+        const themeBtn = nav.querySelector('[data-theme-toggle]');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'theme-btn cmdk-btn';
+        btn.setAttribute('data-cmdk-open', '');
+        btn.title = 'Command Palette (Cmd+K / Ctrl+K / /)';
+        btn.textContent = '\u2318K';
+        if (themeBtn) nav.insertBefore(btn, themeBtn);
+        else nav.appendChild(btn);
+      }
+    });
+
+    // Fallback M5 Pro /inferz telemetry drawer for monograph pages without top live strip
+    const fallbackDrawer = document.createElement('div');
+    fallbackDrawer.className = 'inferz-drawer';
+    fallbackDrawer.id = 'inferz-drawer';
+    fallbackDrawer.innerHTML = `
+      <div class="inferz-inner">
+        <div class="inferz-bar">
+          <span><strong>/INFERZ TELEMETRY WATERFALL</strong> &middot; APPLE M5 PRO VERIFIED SUMMARY.JSON</span>
+          <button class="seg-btn" type="button" id="inferz-close">CLOSE [ESC]</button>
+        </div>
+        <div class="inferz-tracks">
+          <div class="inferz-track">
+            <div class="inferz-track-head"><span>INFERCORE // QWEN2.5-1.5B INT8</span><span style="color:var(--sig-ok);">43.7 TOK/S</span></div>
+            <div class="inferz-wf">
+              <div class="inferz-seg" style="width:18%;background:var(--sig-compute);" title="mmap &amp; dispatch"></div>
+              <div class="inferz-seg" style="width:54%;background:var(--sig-bw);" title="AMX/NEON GEMV + Attn (22.9 ms TPOT)"></div>
+              <div class="inferz-seg" style="width:28%;background:var(--sig-ok);" title="Paged KV + Radix (3.13 us/op)"></div>
+            </div>
+            <div class="inferz-sub">22.9 ms TPOT &middot; 5.47 ms mmap &middot; 213.7 GB/s F16 GEMV &middot; PyTorch cos 1.0000</div>
+          </div>
+          <div class="inferz-track">
+            <div class="inferz-track-head"><span>KVMESH // LAYER-WISE P&rarr;D (28L)</span><span style="color:var(--sig-ok);">96.1% OVERLAP</span></div>
+            <div class="inferz-wf">
+              <div class="inferz-seg" style="width:94%;background:var(--sig-compute);" title="Prefill compute overlapped with POSIX SHM 41.95 GB/s"></div>
+              <div class="inferz-seg" style="width:6%;background:var(--sig-orange);" title="1.55 ms exposed final layer"></div>
+            </div>
+            <div class="inferz-sub">Exposed xfer 39.66 &rarr; 1.55 ms (&minus;37.4% TTFT) &middot; Sidecar 2,500&times; dedup (0.22% OH)</div>
+          </div>
+          <div class="inferz-track">
+            <div class="inferz-track-head"><span>STREAMLEDGER // MPS + ARROW ABI</span><span style="color:var(--sig-ok);">82.7% UTIL</span></div>
+            <div class="inferz-wf">
+              <div class="inferz-seg" style="width:16%;background:var(--sig-bw);" title="H2D copy 0.39 ms"></div>
+              <div class="inferz-seg" style="width:82%;background:var(--sig-ok);" title="MPS compute 2.05 ms"></div>
+              <div class="inferz-seg" style="width:2%;background:var(--sig-orange);" title="Queue wait 0.04 ms"></div>
+            </div>
+            <div class="inferz-sub">402.6 steps/s &middot; 29.75 GB/s Arrow Py &middot; 73.69 GB/s fused C++ (0 B intermediate)</div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(fallbackDrawer);
+
+    function toggleInferz() {
+      const liveBtn = document.getElementById('tel-drawer-toggle');
+      if (liveBtn) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        liveBtn.click();
+      } else {
+        fallbackDrawer.classList.toggle('open');
+      }
+    }
+    fallbackDrawer.querySelector('#inferz-close').addEventListener('click', () => fallbackDrawer.classList.remove('open'));
+
+    const COMMANDS = [
+      { group: 'MONOGRAPHS', title: 'ENG-000: The AI Systems Roofline Playbook', sub: 'ROOFLINE + 200MS PROBE', kw: 'roofline flops hbm bandwidth m5 h100 b200 bench', run: () => (window.location.href = `${base}posts/ai-systems-roofline-playbook.html`) },
+      { group: 'MONOGRAPHS', title: 'ENG-001: Building infercore (C++20 LLM Engine)', sub: 'PAGED KV · RADIX · SARATHI', kw: 'infercore pagedattention radix chunked prefill flashattention', run: () => (window.location.href = `${base}posts/infercore-llm-inference-from-scratch.html`) },
+      { group: 'MONOGRAPHS', title: 'ENG-002: Building kvmesh (Disaggregated Serving)', sub: 'P/D PIPE · LOCALITY · 3-TIER', kw: 'kvmesh disaggregation prefill decode router nvme sidecar', run: () => (window.location.href = `${base}posts/kvmesh-disaggregated-serving-fabric.html`) },
+      { group: 'MONOGRAPHS', title: 'ENG-003: Building streamledger (Arrow & Merkle)', sub: 'ZERO-COPY · FUSION · LINEAGE', kw: 'streamledger arrow warm start fusion merkle lineage tfdata', run: () => (window.location.href = `${base}posts/streamledger-zero-copy-data-lineage.html`) },
+      { group: 'MONOGRAPHS', title: 'ENG-004: Building meshgrad (Distributed Training)', sub: 'COLLECTIVES · 1F1B · FSDP', kw: 'meshgrad ring allreduce rabenseifner 3d parallelism pipeline bubble fsdp checkpoint', run: () => (window.location.href = `${base}posts/meshgrad-distributed-training-collectives.html`) },
+      { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/infercore', sub: 'C++20 ENGINE ↗', kw: 'repo github infercore', run: () => window.open('https://github.com/sandeep-alajangi/infercore', '_blank', 'noopener') },
+      { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/kvmesh', sub: 'SERVING FABRIC ↗', kw: 'repo github kvmesh', run: () => window.open('https://github.com/sandeep-alajangi/kvmesh', '_blank', 'noopener') },
+      { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/streamledger', sub: 'DATA & LINEAGE ↗', kw: 'repo github streamledger', run: () => window.open('https://github.com/sandeep-alajangi/streamledger', '_blank', 'noopener') },
+      { group: 'REPOSITORIES', title: 'GitHub: sandeep-alajangi/meshgrad', sub: 'COLLECTIVES & 3D ↗', kw: 'repo github meshgrad', run: () => window.open('https://github.com/sandeep-alajangi/meshgrad', '_blank', 'noopener') },
+      { group: 'SECTIONS', title: 'Index & Orthographic CAD Schematic', sub: 'HOME', kw: 'home index top schematic', run: () => (window.location.href = `${base}index.html`) },
+      { group: 'SECTIONS', title: '02 // Clean-Room C++20 Systems', sub: 'M5 PRO BENCHMARKS', kw: 'systems repos benchmarks', run: () => (window.location.href = `${base}index.html#systems`) },
+      { group: 'SECTIONS', title: '03 // Production Record & Credentials', sub: 'GOOGLE · ALPHAGREP · DIRECTI', kw: 'experience resume google alphagrep directi goldman bit mesra icpc', run: () => (window.location.href = `${base}index.html#record`) },
+      { group: 'SECTIONS', title: '04 // Off the Clock', sub: 'CRICKET · SOCCER · BADMINTON', kw: 'personal off clock cricket soccer badminton mentorship', run: () => (window.location.href = `${base}index.html#off-the-clock`) },
+      {
+        group: 'ACTIONS',
+        title: 'Run 200ms Silicon Roofline Probe',
+        sub: 'LIVE BROWSER BENCH',
+        kw: 'bench silicon stream sgemm probe measure browser hardware',
+        run: () => {
+          if (typeof window.runSiliconRooflineProbe === 'function') {
+            document.getElementById('viz-roofline-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.runSiliconRooflineProbe();
+          } else {
+            window.location.href = `${base}posts/ai-systems-roofline-playbook.html#bench-silicon`;
+          }
+        },
+      },
+      {
+        group: 'ACTIONS',
+        title: 'Toggle Live /inferz Waterfall',
+        sub: 'LIVE PROFILER',
+        kw: 'inferz waterfall profiler telemetry trace perfetto',
+        run: () => toggleInferz(),
+      },
+      {
+        group: 'ACTIONS',
+        title: 'Toggle Paper / Carbon Theme',
+        sub: 'SHORTCUT: T',
+        kw: 'theme dark light paper carbon mode',
+        run: () => {
+          const cur = document.documentElement.getAttribute('data-theme') || 'light';
+          applyTheme(cur === 'dark' ? 'light' : 'dark');
+        },
+      },
+      {
+        group: 'ACTIONS',
+        title: 'Copy Contact Email (alajangi.sandeep@gmail.com)',
+        sub: 'CLIPBOARD',
+        kw: 'email contact copy mail',
+        run: () => {
+          navigator.clipboard?.writeText('alajangi.sandeep@gmail.com');
+        },
+      },
+    ];
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'cmdk-backdrop';
+    backdrop.id = 'cmdk-backdrop';
+    backdrop.innerHTML = `
+      <div class="cmdk-dialog" role="dialog" aria-modal="true" aria-label="Engineering Command Palette">
+        <div class="cmdk-head">
+          <span class="cmdk-prompt">&gt;_</span>
+          <input class="cmdk-input" id="cmdk-input" type="text" autocomplete="off" spellcheck="false" placeholder="Jump to ENG-000..004, repo, /inferz, or 200ms silicon probe..." />
+          <kbd>ESC</kbd>
+        </div>
+        <div class="cmdk-list" id="cmdk-list"></div>
+        <div class="cmdk-foot">
+          <span>&uarr;&darr; NAVIGATE &middot; &crarr; EXECUTE &middot; ESC CLOSE</span>
+          <span>SHORTCUTS: \u2318K / CTRL+K / /</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const input = backdrop.querySelector('#cmdk-input');
+    const listEl = backdrop.querySelector('#cmdk-list');
+    let filtered = [...COMMANDS];
+    let selectedIdx = 0;
+
+    function fuzzyScore(q, item) {
+      if (!q) return 1;
+      const hay = `${item.group} ${item.title} ${item.sub} ${item.kw}`.toLowerCase();
+      if (hay.includes(q)) return 10;
+      let qi = 0;
+      for (let i = 0; i < hay.length && qi < q.length; i++) {
+        if (hay[i] === q[qi]) qi++;
+      }
+      return qi === q.length ? 5 : 0;
+    }
+
+    function renderList() {
+      const q = input.value.trim().toLowerCase();
+      filtered = COMMANDS.map((c) => ({ c, s: fuzzyScore(q, c) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)
+        .map((x) => x.c);
+
+      if (selectedIdx >= filtered.length) selectedIdx = 0;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:18px 14px;font-family:var(--font-mono);font-size:0.76rem;color:var(--ink-muted);">NO MATCHING COMMANDS FOR "${q}"</div>`;
+        return;
+      }
+
+      let html = '';
+      let lastGroup = '';
+      filtered.forEach((cmd, idx) => {
+        if (cmd.group !== lastGroup) {
+          html += `<div class="cmdk-group-label">${cmd.group}</div>`;
+          lastGroup = cmd.group;
+        }
+        html += `
+          <button type="button" class="cmdk-item ${idx === selectedIdx ? 'selected' : ''}" data-cmdk-idx="${idx}">
+            <span class="cmdk-item-title">${cmd.title}</span>
+            <span class="cmdk-item-sub">${cmd.sub}</span>
+          </button>
+        `;
+      });
+      listEl.innerHTML = html;
+
+      listEl.querySelectorAll('[data-cmdk-idx]').forEach((btn) => {
+        btn.addEventListener('mouseenter', () => {
+          selectedIdx = parseInt(btn.getAttribute('data-cmdk-idx'), 10);
+          listEl.querySelectorAll('.cmdk-item').forEach((b, i) => b.classList.toggle('selected', i === selectedIdx));
+        });
+        btn.addEventListener('click', () => execute(parseInt(btn.getAttribute('data-cmdk-idx'), 10)));
+      });
+    }
+
+    function openPalette() {
+      backdrop.classList.add('open');
+      input.value = '';
+      selectedIdx = 0;
+      renderList();
+      setTimeout(() => input.focus(), 10);
+    }
+
+    function closePalette() {
+      backdrop.classList.remove('open');
+    }
+
+    function execute(idx) {
+      const cmd = filtered[idx];
+      if (!cmd) return;
+      closePalette();
+      cmd.run();
+    }
+
+    document.querySelectorAll('[data-cmdk-open]').forEach((btn) => btn.addEventListener('click', openPalette));
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closePalette();
+    });
+    input.addEventListener('input', () => {
+      selectedIdx = 0;
+      renderList();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIdx = (selectedIdx + 1) % Math.max(1, filtered.length);
+        renderList();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIdx = (selectedIdx - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length);
+        renderList();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        execute(selectedIdx);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePalette();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        backdrop.classList.contains('open') ? closePalette() : openPalette();
+      } else if (e.key === '/' && !inField && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        openPalette();
+      } else if (e.key === 'Escape') {
+        if (backdrop.classList.contains('open')) closePalette();
+        else if (fallbackDrawer.classList.contains('open')) fallbackDrawer.classList.remove('open');
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getPreferredTheme());
     initThemeToggle();
@@ -477,5 +741,6 @@
     initCopyCode();
     initBenchmarks();
     initKaTeX();
+    initCommandPalette();
   });
 })();
