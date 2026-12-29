@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The AI Systems Roofline Playbook — Sandeep Alajangi</title>
-  <meta name="description" content="First-principles derivation of FLOPs, HBM bandwidth, arithmetic intensity, KV-cache memory math, and serving goodput with an interactive Roofline Explorer for Apple M5 Pro, NVIDIA H100, and B200." />
+  <title>ENG-000: The AI Systems Roofline Playbook — Sandeep Alajangi</title>
+  <meta name="description" content="First-principles hardware ceiling analysis for LLM inference: FLOPs, HBM bandwidth, W4A16 vs FP4 Tensor Core bounds, GQA KV capacity, and serving goodput across Apple M5 Pro, NVIDIA H100, and B200." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <link rel="stylesheet" href="../assets/css/main.css" />
 </head>
@@ -15,338 +15,343 @@
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand" href="../index.html">
-        <span class="brand-mark">SA</span>
-        <span>Sandeep Alajangi</span>
+        <span class="brand-stamp">[SA // SYS]</span>
+        <span>SANDEEP ALAJANGI</span>
       </a>
       <nav class="nav-links">
-        <a href="../index.html#essays" class="active">Essays</a>
+        <a href="../index.html#monographs" class="active">Monographs</a>
         <a href="../index.html#systems">Systems</a>
         <a href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener">GitHub</a>
-        <button class="theme-btn" type="button" data-theme-toggle>&#9790; DARK</button>
+        <button class="theme-btn" type="button" data-theme-toggle>CARBON</button>
       </nav>
     </div>
   </header>
   <div class="reading-progress" id="reading-progress"></div>
 
-  <section class="essay-hero">
-    <div class="essay-hero-inner">
+  <div class="page-frame">
+    <section class="essay-hero">
       <div class="breadcrumb">
-        <a href="../index.html">Home</a> <span>/</span> <span>Essay 00</span> <span>/</span> <span>Foundations</span>
+        <a href="../index.html">INDEX</a> <span>/</span> <span>ENG-000</span> <span>/</span> <span>HARDWARE PHYSICS</span>
       </div>
       <h1>The AI Systems Roofline Playbook: FLOPs, Bandwidth, KV Math &amp; Goodput</h1>
       <p class="essay-subtitle">
-        Every architectural decision in modern LLM inference and training—PagedAttention, GQA, INT4 quantization, chunked prefill, Prefill–Decode disaggregation, and zero-copy data loading—is a direct consequence of two hardware numbers: peak compute and memory bandwidth.
+        Deriving why batch-1 FP16 decode executes at 1.0 FLOP/byte on a 295 FLOP/byte H100 ridge, why W4A16 dequantization caps prefill at the FP16 Tensor Core ceiling, and how KV capacity bounds interactive serving goodput.
       </p>
       <div class="essay-meta">
-        <span>By Sandeep Alajangi</span>
-        <span>&middot;</span>
-        <span>14 min read</span>
-        <span>&middot;</span>
-        <span class="pill pill-amber">Interactive Roofline Lab</span>
+        <span>DOC ENG-000 &middot; REV 2.0</span>
+        <span>SANDEEP ALAJANGI</span>
+        <span>14 MIN READ</span>
+        <span class="spec-tag sig-bw">1 INTERACTIVE INSTRUMENT</span>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <div class="essay-layout">
-    <article class="essay-body">
-      <h2>1. Two Numbers That Govern Every Accelerator</h2>
-      <p>
-        When an LLM deployment delivers poor latency or burns millions in idle accelerator hours, the root cause almost never lives in abstract software complexity—it lives in a mismatch between a workload's <strong>arithmetic intensity</strong> and the underlying chip's <strong>compute-to-bandwidth ratio</strong>.
-      </p>
-      <p>
-        Any accelerator—whether an Apple M5 Pro sharing 307 GB/s LPDDR5X unified memory, an NVIDIA H100 SXM5 backed by 3.35 TB/s HBM3, or a Blackwell B200 backed by 8.0 TB/s HBM3e—can be modeled to first order by two hardware ceilings:
-      </p>
-      <ul>
-        <li><strong>Peak Compute Throughput ($\Pi$, in FLOP/s):</strong> Maximum fused multiply-add (FMA) operations per second executable by systolic arrays, Tensor Cores, or GPU matrix/neural accelerators.</li>
-        <li><strong>Peak Memory Bandwidth ($\beta$, in Bytes/s):</strong> Maximum rate at which weights, activations, and KV-cache tensors can be streamed from off-chip memory (HBM or unified LPDDR5X) into on-chip SRAM and registers.</li>
-      </ul>
-      <p>
-        For any kernel that performs $F$ floating-point operations while transferring $Q$ bytes across the memory bus, its <strong>Arithmetic Intensity</strong> is defined as:
-      </p>
-      <div class="math-block">
-        $$I = \frac{F}{Q} \quad \left[\frac{\text{FLOPs}}{\text{Byte}}\right]$$
-      </div>
-      <p>
-        The <strong>Roofline Bound</strong> (Williams, Waterman &amp; Patterson) states that the maximum attainable performance of that kernel on a machine $(\Pi, \beta)$ is bounded simultaneously by memory delivery and arithmetic execution:
-      </p>
-      <div class="math-block">
-        $$\text{Perf}_{\text{max}}(I) = \min\!\big(\Pi,\; \beta \cdot I\big)$$
-      </div>
-      <p>
-        Setting $\Pi = \beta \cdot I^*$ yields the hardware's <strong>Ridge Point</strong> (also called <em>ops:byte balance</em>):
-      </p>
-      <div class="math-block">
-        $$I^* = \frac{\Pi}{\beta}$$
-      </div>
-      <p>
-        If $I < I^*$, the chip's arithmetic units sit mostly idle waiting on bytes from DRAM/HBM: you are <strong>memory-bandwidth bound</strong>. Adding faster Tensor Cores buys you literally zero speedup. Conversely, if $I > I^*$, your memory bus is under-saturated and execution time is dictated purely by FLOPs: you are <strong>compute-bound</strong>.
-      </p>
+    <div class="essay-grid">
+      <aside class="toc-rail" aria-label="Section Index">
+        <div class="toc-header">
+          <span>INDEX</span>
+          <span class="toc-pct" id="toc-pct">0%</span>
+        </div>
+        <ul class="toc-list" id="toc-list"></ul>
+        <div class="toc-repo-box">
+          <p>Three clean-room C++20 implementations anchored directly to the ceilings derived here.</p>
+          <a class="btn btn-sm" style="width:100%;justify-content:center;" href="../index.html#systems">View Systems &rarr;</a>
+        </div>
+      </aside>
 
-      <div class="callout callout-amber">
-        <div class="callout-title">The Historical Divergence: Why Serving Gets Harder Every Generation</div>
+      <article class="monograph-stream">
+        <h2>1. The 0.34% Compute Utilization Failure Mode</h2>
         <p>
-          Over the past decade, accelerator FLOPs scaled roughly <strong>60&times;</strong> while off-chip memory bandwidth scaled closer to <strong>8&ndash;10&times;</strong>. On an NVIDIA H100 SXM5, the FP16 dense ridge point is $989\text{ TF/s} / 3.35\text{ TB/s} \approx \mathbf{295\text{ FLOP/B}}$, rising to <strong>591 FLOP/B</strong> in FP8. On a B200 in FP4, it climbs past <strong>1,125 FLOP/B</strong>. Any kernel performing fewer than ~300–1,100 operations per byte loaded leaves the vast majority of silicon dark.
+          Run an 8-billion-parameter decoder Transformer in BF16 at batch size 1 on an NVIDIA H100 SXM5 and measure Tensor Core utilization during token generation. The device has 989 TFLOP/s of dense BF16 compute, yet single-stream autoregressive decode consumes roughly <strong>3.35 TFLOP/s</strong>—just <strong>0.34%</strong> of available silicon compute. The remaining 99.66% of the systolic array sits stalled waiting on 16.06 GB of weight bytes to stream across the HBM3 bus.
         </p>
-      </div>
+        <aside class="sidenote">
+          <strong>Physical Reality</strong>
+          Hardware FLOPs scaled roughly 60&times; over the past decade while off-chip DRAM bandwidth scaled 8&ndash;10&times;. Every successive accelerator generation widens the ridge point and punishes low-reuse kernels harder.
+        </aside>
+        <p>
+          Any accelerator—an Apple M5 Pro sharing 307 GB/s LPDDR5X unified memory, an H100 SXM5 backed by 3,350 GB/s HBM3, or a Blackwell B200 backed by 8,000 GB/s HBM3e—is constrained to first order by peak compute throughput $\Pi$ (FLOP/s) and off-chip memory bandwidth $\beta$ (Bytes/s). For a kernel executing $F$ floating-point operations while moving $Q$ bytes across off-chip memory, its <strong>arithmetic intensity</strong> is:
+        </p>
+        <div class="math-block" data-eq="1">
+          $$I = \frac{F}{Q} \quad \left[\frac{\text{FLOPs}}{\text{Byte}}\right], \qquad \text{Perf}_{\max}(I) = \min\!\big(\Pi,\; \beta \cdot I\big)$$
+        </div>
+        <p>
+          The intersection $\Pi = \beta \cdot I^*$ defines the chip's <strong>ridge point</strong> $I^* = \Pi / \beta$. Below $I^*$, execution time depends exclusively on $Q / \beta$ (memory-bandwidth bound); above $I^*$, execution time depends exclusively on $F / \Pi$ (compute bound). On an H100 SXM5, $I^*_{\text{BF16}} = 989\text{ TF/s} / 3.35\text{ TB/s} \approx 295\text{ FLOP/B}$, doubling to $591\text{ FLOP/B}$ in dense FP8. On a B200 in native FP4, $I^*$ reaches $1{,}125\text{ FLOP/B}$.
+        </p>
 
-      <h2>2. Interactive Roofline &amp; Hardware Explorer</h2>
-      <p>
-        Use the live analytical simulator below to move across hardware targets, model scales, precisions, batch sizes, and context windows. Watch how <strong>Prefill</strong> (cobalt blue) lives far to the right on the flat compute ceiling, while <strong>Decode</strong> (amber gold) starts trapped deep in the sloped memory-bandwidth wall—and only climbs toward the ridge point as you increase batch concurrency $B$.
-      </p>
+        <h2>2. Interactive Roofline &amp; Hardware Instrument</h2>
+        <p>
+          Select an accelerator, model topology, quantization format, and sustained efficiency derating below. Hover over the log-log plot for a live crosshair readout. Hollow red circles along the amber batch sweep indicate batch sizes where <code>weights + KV</code> exceed 85% of a single device's usable GiB capacity and require Tensor Parallel sharding.
+        </p>
 
-      <!-- INTERACTIVE ROOFLINE VISUALIZER -->
-      <div class="viz-card" id="viz-roofline-explorer">
-        <div class="viz-header">
-          <div class="viz-title-group">
-            <span class="viz-kicker">Interactive Lab 01 · Analytical Hardware Physics</span>
-            <h3 class="viz-title">LLM Prefill vs. Decode Roofline &amp; Memory Explorer</h3>
+        <!-- INTERACTIVE ROOFLINE INSTRUMENT (SPANS COLS 2+3) -->
+        <div class="viz-card" id="viz-roofline-explorer">
+          <div class="viz-header">
+            <div class="viz-title-group">
+              <span class="viz-kicker">FIG 00.1 // ANALYTICAL ROOFLINE INSTRUMENT</span>
+              <h3 class="viz-title">Prefill vs. Decode Arithmetic Intensity &amp; Capacity Explorer</h3>
+            </div>
+            <span class="spec-tag sig-ok" id="rf-tp-badge">SINGLE DEVICE</span>
           </div>
-          <span class="pill pill-emerald" id="rf-tp-badge">Single Device</span>
+
+          <div class="viz-presets">
+            <span>PRESETS:</span>
+            <button class="seg-btn" type="button" data-rf-preset="h100_b1">1. H100 B=1 Trap</button>
+            <button class="seg-btn" type="button" data-rf-preset="m5_w4a16">2. M5 Pro W4A16</button>
+            <button class="seg-btn" type="button" data-rf-preset="kv_wall">3. 70B 64K KV Wall</button>
+            <button class="seg-btn" type="button" data-rf-preset="b200_fp4">4. B200 Native FP4</button>
+          </div>
+
+          <div class="viz-controls">
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Hardware Target</span></span>
+              <div class="btn-group">
+                <button class="seg-btn" type="button" data-rf-hw="m5pro">M5 Pro</button>
+                <button class="seg-btn active" type="button" data-rf-hw="h100">H100 SXM5</button>
+                <button class="seg-btn" type="button" data-rf-hw="b200">B200 SXM</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Model Scale</span></span>
+              <div class="btn-group">
+                <button class="seg-btn" type="button" data-rf-model="1.5b">1.5B</button>
+                <button class="seg-btn active" type="button" data-rf-model="8b">8B</button>
+                <button class="seg-btn" type="button" data-rf-model="70b">70B</button>
+                <button class="seg-btn" type="button" data-rf-model="405b">405B</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Precision / TC Pipe</span></span>
+              <div class="btn-group">
+                <button class="seg-btn active" type="button" data-rf-prec="bf16">BF16</button>
+                <button class="seg-btn" type="button" data-rf-prec="fp8">FP8</button>
+                <button class="seg-btn" type="button" data-rf-prec="w4a16">W4A16</button>
+                <button class="seg-btn" type="button" data-rf-prec="fp4">FP4</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <span class="ctrl-label"><span>Sustained MFU / MBU</span></span>
+              <div class="btn-group">
+                <button class="seg-btn active" type="button" data-rf-eff="1.0">100% Ideal</button>
+                <button class="seg-btn" type="button" data-rf-eff="0.7">70% Real</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="rf-batch">
+                <span>Batch Concurrency (B)</span>
+                <span class="ctrl-val" id="rf-batch-val">B = 1</span>
+              </label>
+              <input class="ctrl-range" id="rf-batch" type="range" min="0" max="8" step="1" value="0" />
+            </div>
+
+            <div class="ctrl-group">
+              <label class="ctrl-label" for="rf-ctx">
+                <span>Context Window (S)</span>
+                <span class="ctrl-val" id="rf-ctx-val">4K TOK</span>
+              </label>
+              <input class="ctrl-range" id="rf-ctx" type="range" min="0" max="8" step="1" value="3" />
+            </div>
+          </div>
+
+          <div class="viz-hud">
+            <span id="rf-cursor-hud">HOVER PLOT FOR LIVE CROSSHAIR</span>
+            <span>UNITS: GiB (1024&sup3; B) &middot; KiB (1024 B) &middot; GB/S (10&sup9; B/S)</span>
+          </div>
+
+          <div class="viz-stage">
+            <canvas class="viz-canvas" id="roofline-canvas" aria-label="Log-log Roofline Chart comparing Prefill and Decode arithmetic intensity"></canvas>
+          </div>
+
+          <div class="viz-metrics" id="rf-metrics"></div>
+          <div class="viz-footnote" id="rf-footnote"></div>
         </div>
 
-        <div class="viz-controls">
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="rf-hw"><span>Accelerator Profile</span></label>
-            <select class="ctrl-select" id="rf-hw">
-              <option value="h100" selected>NVIDIA H100 SXM5 (80 GB)</option>
-              <option value="b200">NVIDIA B200 SXM (192 GB)</option>
-              <option value="m5pro">Apple M5 Pro (20c GPU · 48 GB)</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="rf-model"><span>Transformer Model</span></label>
-            <select class="ctrl-select" id="rf-model">
-              <option value="1.5b">1.5B Dense (GQA 12:2)</option>
-              <option value="8b" selected>8B Dense (GQA 32:8)</option>
-              <option value="70b">70B Dense (GQA 64:8)</option>
-              <option value="405b">405B Dense (GQA 128:8)</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="rf-prec"><span>Precision &amp; KV Format</span></label>
-            <select class="ctrl-select" id="rf-prec">
-              <option value="fp16" selected>FP16 / BF16 (W16 + FP16 KV)</option>
-              <option value="fp8">FP8 (W8A8 + FP8 KV)</option>
-              <option value="int4">INT4 (W4A16 g128 + FP16 KV)</option>
-            </select>
-          </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="rf-batch">
-              <span>Concurrent Batch (B)</span>
-              <span class="ctrl-val" id="rf-batch-val">B = 8</span>
-            </label>
-            <input class="ctrl-range" id="rf-batch" type="range" min="0" max="8" step="1" value="3" />
-          </div>
-          <div class="ctrl-group">
-            <label class="ctrl-label" for="rf-ctx">
-              <span>Context Length (S)</span>
-              <span class="ctrl-val" id="rf-ctx-val">4K tok</span>
-            </label>
-            <input class="ctrl-range" id="rf-ctx" type="range" min="0" max="8" step="1" value="3" />
-          </div>
+        <h2>3. Prefill GEMM vs. Decode GEMV &amp; Quantization Ceilings</h2>
+        <p>
+          For a decoder-only Transformer with $P$ parameters, $L$ layers, model dimension $d$, $H_q$ query heads, $H_{kv}$ key/value heads, and head dimension $d_h = d / H_q$, Prefill processes $N = B \cdot S$ prompt tokens concurrently in matrix-matrix multiplications (GEMMs). Every weight byte loaded from off-chip memory is amortized across all $N$ tokens:
+        </p>
+        <div class="math-block" data-eq="2">
+          $$F_{\text{pre}} = 2 P (B S) + 2 L B S^2 d, \qquad Q_{\text{pre}} \approx P b_w + M_{\text{KV}} + 4 L B S d$$
+        </div>
+        <aside class="sidenote">
+          <strong>W4A16 Trap</strong>
+          Weight-only INT4 quantization (W4A16) shrinks off-chip bytes $b_w$ from 2.0 B to 0.5625 B (g128 scales), cutting batch-1 decode latency by ~3.5&times;. However, weights dequantize into FP16 registers before matmul, so compute-bound prefill remains capped at the <strong>FP16</strong> Tensor Core roof (989 TF/s on H100), not FP8 or FP4.
+        </aside>
+        <p>
+          During Decode, each sequence generates 1 token per forward pass, reducing every linear projection to a skinny matrix-vector product (GEMV) while attention scans all $S$ cached key/value entries per active request:
+        </p>
+        <div class="math-block" data-eq="3">
+          $$F_{\text{dec}} = 2 P B + 4 L B S d, \qquad Q_{\text{dec}} \approx P b_w + B S \cdot \text{KV}_{\text{tok}}$$
+        </div>
+        <p>
+          Setting $B = 1$ with short context $S$ isolates the linear projection intensity: $I_{\text{dec}}(B{=}1) \approx 2 / b_w$, yielding <strong>1.0 FLOP/B</strong> in BF16, <strong>2.0 FLOP/B</strong> in FP8, and <strong>3.56 FLOP/B</strong> in W4A16 g128. Because $I_{\text{dec}}$ is independent of parameter count $P$, scaling from 8B to 70B leaves batch-1 decode pinned at the exact same 1.0 FLOP/B coordinate.
+        </p>
+
+        <h2>4. KV-Cache Byte Layout &amp; GQA Capacity Physics</h2>
+        <p>
+          Each cached token stores two tensors ($K$ and $V$) across every layer and KV head:
+        </p>
+        <div class="math-block" data-eq="4">
+          $$\text{KV}_{\text{tok}} = 2 \cdot L \cdot H_{kv} \cdot d_h \cdot b_{kv}$$
         </div>
 
-        <div class="viz-stage">
-          <canvas class="viz-canvas" id="roofline-canvas" aria-label="Log-log Roofline Chart comparing Prefill and Decode arithmetic intensity"></canvas>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model Topology</th>
+                <th>Layers (L)</th>
+                <th>GQA Ratio</th>
+                <th>BF16 KV / tok</th>
+                <th>BF16 KV @ 32K (B=1)</th>
+                <th>Max B in 40 GiB Pool (4K)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1.5B Dense</td>
+                <td>28</td>
+                <td>12 : 2 (6&times;)</td>
+                <td>28 KiB</td>
+                <td>0.85 GiB</td>
+                <td>374 seqs</td>
+              </tr>
+              <tr>
+                <td>8B Dense</td>
+                <td>32</td>
+                <td>32 : 8 (4&times;)</td>
+                <td>128 KiB</td>
+                <td>3.91 GiB</td>
+                <td>81 seqs</td>
+              </tr>
+              <tr>
+                <td>70B Dense</td>
+                <td>80</td>
+                <td>64 : 8 (8&times;)</td>
+                <td>320 KiB</td>
+                <td>9.77 GiB</td>
+                <td>32 seqs</td>
+              </tr>
+              <tr>
+                <td>70B Hypothetical MHA</td>
+                <td>80</td>
+                <td>64 : 64 (1&times;)</td>
+                <td>2,560 KiB</td>
+                <td>78.13 GiB</td>
+                <td>4 seqs</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
-        <div class="viz-metrics" id="rf-metrics"></div>
-        <div class="viz-footnote" id="rf-footnote"></div>
-      </div>
+        <p>
+          In physical HBM or unified LPDDR5X, paged KV allocators pack tokens into 64-byte cache-line-aligned fixed blocks so warp/SIMD loads coalesce cleanly across 128-byte memory sectors:
+        </p>
+        <div class="code-wrap">
+          <div class="code-header">
+            <span>Physical KV Page Metadata &amp; Stride Layout (64-Byte Cache-Line Aligned)</span>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code>// Physical KV pool tensor shape: [num_blocks, 2 (K/V), L, H_kv, B_tok=16, d_head=128]
+// For 8B BF16 (L=32, H_kv=8, B_tok=16, d_head=128, 2B): 1 physical block = 2.00 MiB contiguous
+struct alignas(64) KvBlockHeader {
+  uint32_t physical_id;       // [0..3]   Index into base HBM/unified memory arena
+  uint32_t ref_count;         // [4..7]   Copy-on-Write / Radix pin reference counter
+  uint16_t filled_tokens;     // [8..9]   Active tokens in [0..16]
+  uint16_t flags;             // [10..11] BIT0=pinned, BIT1=fp8_quantized, BIT2=offloaded
+  uint32_t lru_prev;          // [12..15] Intrusive O(1) LRU doubly-linked list prev
+  uint32_t lru_next;          // [16..19] Intrusive O(1) LRU doubly-linked list next
+  uint64_t prefix_hash;       // [24..31] Rolling 64-bit hash for Radix / router lookup
+  uint64_t last_access_ns;    // [32..39] Monotonic clock for eviction &amp; tier demotion
+  uint8_t  pad[24];           // [40..63] Pad to 64B to prevent false sharing across workers
+};</code></pre>
+        </div>
 
-      <div class="callout callout-blue">
-        <div class="callout-title">Three Experiments Worth Running Right Now</div>
-        <ol style="margin-bottom:0;">
-          <li><strong>The Batch-1 Decode Trap:</strong> Select <em>NVIDIA H100 + 8B + FP16</em> and drag Batch to <code>B = 1</code>. Decode sits at ~1 FLOP/B—less than <strong>0.4%</strong> of H100's compute ceiling! Now drag Batch up to <code>B = 128</code> and watch Decode climb straight up the bandwidth ramp while aggregate throughput scales ~60&times;.</li>
-          <li><strong>Why W4A16 Quantization Wins on Unified Memory:</strong> Switch to <em>Apple M5 Pro + 8B + B = 1</em>. Toggle between <code>FP16</code> and <code>INT4 (W4A16)</code>. Cutting weight bytes by ~3.5&times; directly slashes Decode TPOT by >3&times; because single-stream decode is 100% bandwidth-limited.</li>
-          <li><strong>The Long-Context KV Wall:</strong> Select <em>H100 + 8B + FP16 + B = 32</em>, then slide Context from <code>2K</code> to <code>64K</code>. Watch <em>KV Share of Decode IO</em> surpass <strong>90%</strong>—suddenly model weights stop being the bottleneck, and scanning cached K/V pages dominates every single millisecond of latency!</li>
-        </ol>
-      </div>
+        <h2>5. Goodput vs. Raw Throughput</h2>
+        <p>
+          Offline throughput ($\text{tokens}/\text{s}$) ignores tail latency and rewards arbitrarily large batches until memory overflows. Production serving optimizes <strong>Goodput per GPU-Dollar</strong>—the rate of completed requests simultaneously meeting both Time-to-First-Token (TTFT) and Time-per-Output-Token (TPOT) tail budgets:
+        </p>
+        <div class="math-block" data-eq="5">
+          $$\text{Goodput} = \frac{\left|\{r \in \mathcal{R} : \text{TTFT}(r) \le \tau_{\text{TTFT}} \;\land\; \text{TPOT}_{P99}(r) \le \tau_{\text{TPOT}}\}\right|}{T_{\text{window}} \cdot \text{Cost}_{\text{GPU}}}$$
+        </div>
+        <aside class="sidenote">
+          <strong>Interference Penalty</strong>
+          Colocating an unchunked 16K-token prefill (~200 ms) with 32 active decode streams freezes every decode user for 200 ms, breaching a 50 ms TPOT SLO simultaneously across all 32 requests despite 100% reported GPU utilization.
+        </aside>
+        <p>
+          Each architectural subsystem documented in the remaining three monographs addresses one concrete failure along this boundary:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Observed Failure Mode</th>
+                <th>Roofline Mechanism</th>
+                <th>Architectural Fix</th>
+                <th>Monograph</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Contiguous KV OOM at low batch</td>
+                <td>Fragmentation caps B; traps decode left of ridge</td>
+                <td>Paged KV virtual memory + CoW + Radix tree</td>
+                <td><a href="infercore-llm-inference-from-scratch.html">ENG-001 (<code>infercore</code>)</a></td>
+              </tr>
+              <tr>
+                <td>Single-node decode ITL spikes</td>
+                <td>Monolithic prefill blocks decode weight loads</td>
+                <td>Sarathi chunked prefill token-budget scheduler</td>
+                <td><a href="infercore-llm-inference-from-scratch.html">ENG-001 (<code>infercore</code>)</a></td>
+              </tr>
+              <tr>
+                <td>Cluster-wide P/D SLO coupling</td>
+                <td>Compute-bound &amp; BW-bound phases share one topology</td>
+                <td>Disaggregated P/D pool + layer-wise KV pipeline + locality router</td>
+                <td><a href="kvmesh-disaggregated-serving-fabric.html">ENG-002 (<code>kvmesh</code>)</a></td>
+              </tr>
+              <tr>
+                <td>0% accelerator input stalls</td>
+                <td>Host pickle/copy &amp; unfused queues starve device</td>
+                <td>Zero-copy Arrow C ABI + warm-start + verified DAG fusion</td>
+                <td><a href="streamledger-zero-copy-data-lineage.html">ENG-003 (<code>streamledger</code>)</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      <h2>3. Deriving Prefill vs. Decode Math from First Principles</h2>
-      <p>
-        Why do two phases of the exact same Transformer model behave like opposite worlds on the roofline? Let's count the FLOPs and HBM bytes of a decoder-only Transformer with $P$ parameters, $L$ layers, hidden dimension $d$, $H_q$ query heads, $H_{kv}$ key/value heads, and head dimension $d_h = d / H_q$.
-      </p>
+        <h2>6. What Breaks at 100&times; Scale: Limits of the Single-Chip Roofline</h2>
+        <p>
+          An analytical single-chip roofline is a clean lower bound, not a production latency guarantee. Once deployments cross multi-node Tensor Parallelism and heterogeneous production traffic, four second-order walls bend real latency away from the ideal envelope:
+        </p>
+        <ul>
+          <li><strong>Collective Synchronization Overhead (TP AllReduce):</strong> Splitting a 70B or 405B model across $TP = 8$ chips inserts two <code>AllReduce</code> barriers per Transformer layer (160 barriers for 80 layers). At small decode batches ($B \le 8$), NVLink/NVSwitch launch latency (~6&ndash;12 &mu;s per collective) consumes 15%&ndash;30% of step time independent of memory bandwidth.</li>
+          <li><strong>Non-Uniform Sequence Lengths in Continuous Batches:</strong> Equation (3) assumes uniform context length $S$ across all $B$ requests. In live traffic, one 64K-token RAG request sharing a decode step with 31 short 1K-token chats dominates attention kernel tail time via warp load imbalance unless Split-K / FlashDecoding partitions KV blocks across SMs.</li>
+          <li><strong>Sustained MBU / MFU Derating:</strong> Thermal throttling, HBM ECC refresh cycles, non-power-of-two GQA head strides, and small-batch GEMM wave quantization cap sustained memory bandwidth utilization (MBU) around 70%&ndash;82% and compute MFU around 55%&ndash;72%—which is why the instrument above provides a <code>70% Real</code> derating switch.</li>
+          <li><strong>Host-Side Scheduling &amp; Tokenization Jitter:</strong> Python GIL contention, dynamic memory allocations, or synchronous telemetry writes on the critical path add 2&ndash;8 ms of jitter per decode step—completely masking kernel-level improvements unless the hot path is moved into allocation-free C++20 (<code>infercore</code>) with out-of-process lock-free sidecars (<code>kvmesh</code>).</li>
+        </ul>
 
-      <h3>3.1 Prefill: Matrix–Matrix Multiplication (GEMM)</h3>
-      <p>
-        During Prefill, the prompt provides $N = B \cdot S$ tokens simultaneously. Every linear projection ($W_Q, W_K, W_V, W_O$, and the SwiGLU MLP matrices $W_{\text{gate}}, W_{\text{up}}, W_{\text{down}}$) multiplies an $[N, d_{\text{in}}]$ activation matrix against a $[d_{\text{in}}, d_{\text{out}}]$ weight matrix. Each weight element is loaded from HBM <strong>once</strong> and reused across all $N$ tokens!
-      </p>
-      <div class="math-block">
-        $$F_{\text{prefill}} = \underbrace{2 \cdot P \cdot (B \cdot S)}_{\text{Linear + SwiGLU Projections}} + \underbrace{2 \cdot L \cdot B \cdot S^2 \cdot d}_{\text{Causal Self-Attention}}$$
-      </div>
-      <p>
-        With tiled FlashAttention keeping intermediate $S \times S$ attention score tiles inside on-chip SRAM rather than writing them to HBM, total HBM traffic is dominated by reading weights once ($P \cdot b_w$) and writing the resulting KV cache ($M_{\text{KV}}$). Therefore, for moderate prompt lengths ($S \ge 512$), Prefill arithmetic intensity rapidly crosses $I_{\text{prefill}} \gg I^*$—saturating Tensor Cores cleanly even at $B = 1$.
-      </p>
-
-      <h3>3.2 Decode: Matrix–Vector Multiplication (GEMV)</h3>
-      <p>
-        Autoregressive decoding generates one token per sequence per step. Now each linear layer multiplies a skinny $[B, d_{\text{in}}]$ activation matrix against the entire $[d_{\text{in}}, d_{\text{out}}]$ weight matrix. You still stream <strong>all $P \cdot b_w$ bytes of weights</strong> out of HBM, plus you must stream <strong>the entire cached KV history</strong> of all $B$ active sequences for attention:
-      </p>
-      <div class="math-block">
-        $$F_{\text{decode}} = 2 \cdot P \cdot B + 4 \cdot L \cdot B \cdot S \cdot d, \qquad Q_{\text{decode}} \approx P \cdot b_w + B \cdot S \cdot \text{KV}_{\text{tok}}$$
-      </div>
-      <p>
-        Notice what happens when $B = 1$ and $S$ is small:
-      </p>
-      <div class="math-block">
-        $$I_{\text{decode}}(B\!=\!1) \approx \frac{2 P}{P \cdot b_w} = \frac{2}{b_w} = \begin{cases} 1.0\text{ FLOP/B} & \text{in FP16 } (b_w=2) \\ 2.0\text{ FLOP/B} & \text{in FP8 } (b_w=1) \\ 3.6\text{ FLOP/B} & \text{in INT4 g128 } (b_w \approx 0.56) \end{cases}$$
-      </div>
-      <p>
-        Read that equation twice: at $B = 1$ in FP16, <em>no matter how big your model is</em>, Decode linear layers perform exactly <strong>1 FLOP per byte</strong>—nearly <strong>300&times; below</strong> an H100's ridge point! The only way to move Decode rightward on the roofline is to amortize weight loads across a larger batch $B$, which immediately runs headfirst into the <strong>KV-Cache Capacity Wall</strong>.
-      </p>
-
-      <h2>4. KV-Cache Capacity Physics &amp; Why GQA Matters</h2>
-      <p>
-        To avoid recomputing key and value projections for prior tokens at every decode step, inference engines cache $(K, V)$ tensors across all $L$ layers. The exact memory cost per cached token is:
-      </p>
-      <div class="math-block">
-        $$\text{KV}_{\text{tok}} = \underbrace{2}_{\text{K and V}} \times L \times H_{kv} \times d_h \times b_{kv}$$
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Model Architecture</th>
-              <th>Layers ($L$)</th>
-              <th>Heads ($H_q : H_{kv}$)</th>
-              <th>FP16 KV / tok</th>
-              <th>FP16 KV at 32K ctx (B=1)</th>
-              <th>Max B in 40 GB KV Pool (4K ctx)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>1.5B (GQA 6:1)</td>
-              <td>28</td>
-              <td>12 : 2</td>
-              <td>28 KB</td>
-              <td>0.90 GB</td>
-              <td>~365 seqs</td>
-            </tr>
-            <tr>
-              <td>8B (GQA 4:1)</td>
-              <td>32</td>
-              <td>32 : 8</td>
-              <td>128 KB</td>
-              <td>4.19 GB</td>
-              <td>~78 seqs</td>
-            </tr>
-            <tr>
-              <td>70B (GQA 8:1)</td>
-              <td>80</td>
-              <td>64 : 8</td>
-              <td>320 KB</td>
-              <td>10.49 GB</td>
-              <td>~31 seqs</td>
-            </tr>
-            <tr>
-              <td>70B (Hypothetical MHA 1:1)</td>
-              <td>80</td>
-              <td>64 : 64</td>
-              <td><strong>2,560 KB</strong></td>
-              <td><strong>83.89 GB</strong></td>
-              <td><strong>~3 seqs</strong></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p>
-        Without Grouped-Query Attention (GQA), a 70B model at 32K context would consume <strong>83.9 GB of KV cache for a single user</strong>—more than an entire H100 GPU before even loading weights! GQA compresses KV capacity and Decode attention memory bandwidth by $H_q / H_{kv} = 8\times$ with negligible quality loss, directly expanding the feasible batch size $B$ and unlocking higher arithmetic intensity.
-      </p>
-      <p>
-        Even with GQA, however, naive contiguous memory pre-allocation wastes <strong>60%&ndash;80%</strong> of the KV pool to internal fragmentation (reserving `max_seq_len` slots for short prompts) and external fragmentation. That is why virtual-memory <strong>PagedAttention</strong> (explored interactively in <a href="infercore-llm-inference-from-scratch.html">Essay 01: <code>infercore</code></a>) is non-negotiable.
-      </p>
-
-      <h2>5. From Raw Throughput to Serving Goodput</h2>
-      <p>
-        A classic rookie mistake in AI infrastructure is optimizing for peak raw tokens/second (offline throughput). Interactive serving is constrained by strict tail Service Level Objectives (SLOs) along two orthogonal axes:
-      </p>
-      <ul>
-        <li><strong>TTFT (Time to First Token):</strong> Dominated by queue wait + Prefill compute time + prefix cache lookup/transfer. Interactive chat and coding agents typically target P95 TTFT &le; 200&ndash;500 ms.</li>
-        <li><strong>TPOT / ITL (Time Per Output Token / Inter-Token Latency):</strong> Dominated by Decode memory-bandwidth step time. Human reading fluency demands P99 TPOT &le; 30&ndash;50 ms (20&ndash;33 tok/s/user).</li>
-      </ul>
-      <div class="math-block">
-        $$\text{Goodput} = \frac{\text{Completed Requests satisfying } (\text{TTFT} \le \tau_{\text{TTFT}} \;\land\; \text{TPOT} \le \tau_{\text{TPOT}})}{\text{Second} \cdot \text{GPU-Dollar}}$$
-      </div>
-      <p>
-        Look at what happens when you naively colocate long-prompt Prefills and active Decodes on the same GPU without chunking or disaggregation: a single 16K-token Prefill saturates Tensor Cores for ~200&ndash;400 ms, freezing every active decoding user for the entire duration and blowing past the 50 ms TPOT SLO—collapsing Goodput to near zero even though GPU utilization reads 100%!
-      </p>
-
-      <h2>6. From Roofline Physics to a Full-Stack Architecture</h2>
-      <p>
-        Every open-source system and deep-dive essay on this site directly attacks one structural wall exposed by the Roofline equation above:
-      </p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Hardware / Systems Bottleneck</th>
-              <th>Roofline Symptom</th>
-              <th>Architectural Solution</th>
-              <th>Open-Source System &amp; Essay</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>KV Fragmentation &amp; Contiguous OOM</td>
-              <td>Caps max batch $B$; traps Decode left of ridge</td>
-              <td>Paged KV Virtual Memory + CoW + Radix Prefix Reuse</td>
-              <td><a href="infercore-llm-inference-from-scratch.html"><code>infercore</code> (Essay 01)</a></td>
-            </tr>
-            <tr>
-              <td>Prefill–Decode Interference (Single Node)</td>
-              <td>Long prefill freezes active decodes (TPOT spike)</td>
-              <td>Sarathi Chunked Prefill + Token-Budget SLO Scheduler</td>
-              <td><a href="infercore-llm-inference-from-scratch.html"><code>infercore</code> (Essay 01)</a></td>
-            </tr>
-            <tr>
-              <td>Prefill–Decode Interference (Cluster)</td>
-              <td>Compute-bound &amp; BW-bound phases compete on 1 chip</td>
-              <td>Disaggregated P/D Pool + Layer-Wise Pipelined KV Transfer + Locality Routing</td>
-              <td><a href="kvmesh-disaggregated-serving-fabric.html"><code>kvmesh</code> (Essay 02)</a></td>
-            </tr>
-            <tr>
-              <td>Accelerator Input &amp; Serialization Stalls</td>
-              <td>GPU/TPU sits idle ($0\%$ roof) waiting on host data</td>
-              <td>Zero-Copy Arrow C ABI + Warm-Start Prefetch + Verified DAG Fusion + Merkle Lineage</td>
-              <td><a href="streamledger-zero-copy-data-lineage.html"><code>streamledger</code> (Essay 03)</a></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <nav class="essay-nav" aria-label="Essay Navigation">
-        <a class="essay-nav-card" href="../index.html">
-          <div class="essay-nav-dir">&larr; Back to Home</div>
-          <div class="essay-nav-title">Full-Stack AI Systems Map</div>
-        </a>
-        <a class="essay-nav-card" href="infercore-llm-inference-from-scratch.html">
-          <div class="essay-nav-dir">Next Essay &rarr;</div>
-          <div class="essay-nav-title">01. Building infercore: C++20 LLM Inference from Scratch</div>
-        </a>
-      </nav>
-    </article>
-
-    <aside class="toc-sidebar" aria-label="Table of Contents">
-      <div class="toc-title">On This Page</div>
-      <ul class="toc-list" id="toc-list"></ul>
-      <div class="toc-repo-box">
-        <div class="toc-title" style="margin-bottom:6px;">Companion Stack</div>
-        <p>Explore the three C++20/Python systems implementing every optimization derived in this playbook.</p>
-        <a class="btn btn-secondary btn-sm" style="width:100%; justify-content:center;" href="../index.html#systems">View All 3 Repos &rarr;</a>
-      </div>
-    </aside>
+        <nav class="essay-nav" aria-label="Monograph Navigation">
+          <a class="essay-nav-card" href="../index.html">
+            <div class="essay-nav-dir">&larr; INDEX</div>
+            <div class="essay-nav-title">AI Infrastructure Datapath Schematic</div>
+          </a>
+          <a class="essay-nav-card" href="infercore-llm-inference-from-scratch.html">
+            <div class="essay-nav-dir">NEXT // ENG-001 &rarr;</div>
+            <div class="essay-nav-title">Building infercore: C++20 LLM Inference from First Principles</div>
+          </a>
+        </nav>
+      </article>
+    </div>
   </div>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <div>&copy; Sandeep Alajangi · Press <kbd>T</kbd> to toggle light/dark mode</div>
+      <span>ENG-000 // ROOFLINE PLAYBOOK &middot; PRESS <kbd>T</kbd> FOR PAPER/CARBON</span>
       <div class="footer-links">
-        <a href="../index.html">Home</a>
+        <a href="../index.html">Index</a>
         <a href="https://github.com/sandeep-alajangi" target="_blank" rel="noopener">GitHub</a>
         <a href="https://www.linkedin.com/in/sandeep-alajangi-8369282b/" target="_blank" rel="noopener">LinkedIn</a>
       </div>

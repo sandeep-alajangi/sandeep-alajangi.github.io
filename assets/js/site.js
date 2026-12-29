@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Shared Site Utilities: Theme, Progress, Scroll-Spy TOC, Benchmarks, HiDPI
+   Shared Site Runtime: Theme, Progress, Numbered TOC, Benchmarks, HiDPI
    ========================================================================== */
 
 (function () {
@@ -10,6 +10,7 @@
   function getPreferredTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
+    // Default to Swiss Archival Light Mode unless user explicitly prefers dark
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
       ? 'dark'
       : 'light';
@@ -18,37 +19,44 @@
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
-    const btns = document.querySelectorAll('[data-theme-toggle]');
-    btns.forEach((btn) => {
-      btn.innerHTML = theme === 'dark' ? '&#9728; LIGHT' : '&#9790; DARK';
-      btn.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      btn.textContent = theme === 'dark' ? 'PAPER' : 'CARBON';
+      btn.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light paper' : 'dark carbon'} theme`);
     });
     window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
   }
 
-  // Apply immediately to avoid flash
   applyTheme(getPreferredTheme());
 
   window.getThemeTokens = function () {
     const cs = getComputedStyle(document.documentElement);
     const v = (name) => cs.getPropertyValue(name).trim();
     return {
-      bg: v('--bg-viz-canvas') || '#f8fafc',
-      elevated: v('--bg-elevated') || '#ffffff',
-      subtle: v('--bg-subtle') || '#f1f5f9',
-      ink: v('--ink') || '#0f172a',
-      secondary: v('--ink-secondary') || '#334155',
-      muted: v('--ink-muted') || '#64748b',
-      border: v('--border') || '#e2e8f0',
-      borderStrong: v('--border-strong') || '#cbd5e1',
-      accent: v('--accent') || '#2563eb',
-      amber: v('--amber') || '#d97706',
-      emerald: v('--emerald') || '#059669',
-      crimson: v('--crimson') || '#dc2626',
-      violet: v('--violet') || '#7c3aed',
-      cyan: v('--cyan') || '#0891b2',
-      fontSans: v('--font-sans') || 'Inter, sans-serif',
-      fontMono: v('--font-mono') || 'JetBrains Mono, monospace',
+      bg: v('--bg-viz-stage') || '#FCFBF8',
+      surface: v('--bg-surface') || '#FAF9F5',
+      elevated: v('--bg-surface') || '#FAF9F5',
+      panel: v('--bg-panel') || '#ECEAE2',
+      subtle: v('--bg-panel') || '#ECEAE2',
+      ink: v('--ink') || '#111315',
+      secondary: v('--ink-secondary') || '#383D42',
+      muted: v('--ink-muted') || '#686E75',
+      border: v('--border') || '#D5D2C8',
+      borderStrong: v('--border-strong') || '#A8A498',
+      gridMinor: v('--grid-minor') || 'rgba(17,19,21,0.06)',
+      gridMajor: v('--grid-major') || 'rgba(17,19,21,0.14)',
+      sigOrange: v('--sig-orange') || '#D94E1F',
+      sigCompute: v('--sig-compute') || '#005A8D',
+      sigBw: v('--sig-bw') || '#B86800',
+      sigOk: v('--sig-ok') || '#0D7A49',
+      sigFault: v('--sig-fault') || '#C42828',
+      // Aliases
+      accent: v('--sig-compute') || '#005A8D',
+      amber: v('--sig-bw') || '#B86800',
+      emerald: v('--sig-ok') || '#0D7A49',
+      crimson: v('--sig-fault') || '#C42828',
+      violet: v('--sig-orange') || '#D94E1F',
+      fontSans: v('--font-sans') || 'IBM Plex Sans, sans-serif',
+      fontMono: v('--font-mono') || 'IBM Plex Mono, monospace',
       isDark: document.documentElement.getAttribute('data-theme') === 'dark',
     };
   };
@@ -90,12 +98,15 @@
 
   function initReadingProgress() {
     const bar = document.getElementById('reading-progress');
-    if (!bar) return;
+    const pctEl = document.getElementById('toc-pct');
+    if (!bar && !pctEl) return;
+
     const update = () => {
       const doc = document.documentElement;
       const maxScroll = doc.scrollHeight - doc.clientHeight;
       const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0;
-      bar.style.width = pct.toFixed(2) + '%';
+      if (bar) bar.style.width = pct.toFixed(2) + '%';
+      if (pctEl) pctEl.textContent = Math.round(pct) + '%';
     };
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
@@ -104,7 +115,7 @@
 
   function initTOC() {
     const tocList = document.getElementById('toc-list');
-    const body = document.querySelector('.essay-body');
+    const body = document.querySelector('.monograph-stream') || document.querySelector('.essay-body');
     if (!tocList || !body) return;
 
     const headings = Array.from(body.querySelectorAll('h2, h3'));
@@ -112,6 +123,7 @@
 
     tocList.innerHTML = '';
     const linkMap = new Map();
+    let secNum = 0;
 
     headings.forEach((h, idx) => {
       if (!h.id) {
@@ -125,10 +137,16 @@
           idx;
       }
       const li = document.createElement('li');
-      if (h.tagName === 'H3') li.className = 'toc-sub';
       const a = document.createElement('a');
       a.href = '#' + h.id;
-      a.textContent = h.textContent;
+      if (h.tagName === 'H2') {
+        secNum++;
+        const raw = h.textContent.replace(/^\d+\.\s*/, '');
+        a.textContent = `§ ${String(secNum).padStart(2, '0')} ${raw}`;
+      } else {
+        li.className = 'toc-sub';
+        a.textContent = h.textContent;
+      }
       li.appendChild(a);
       tocList.appendChild(li);
       linkMap.set(h.id, a);
@@ -145,7 +163,7 @@
             }
           });
         },
-        { rootMargin: '-80px 0px -65% 0px', threshold: 0 }
+        { rootMargin: '-70px 0px -65% 0px', threshold: 0 }
       );
       headings.forEach((h) => observer.observe(h));
     }
@@ -156,10 +174,9 @@
       btn.addEventListener('click', () => {
         const pre = btn.closest('.code-wrap')?.querySelector('pre');
         if (!pre) return;
-        const text = pre.innerText;
-        navigator.clipboard?.writeText(text).then(() => {
+        navigator.clipboard?.writeText(pre.innerText).then(() => {
           const orig = btn.textContent;
-          btn.textContent = 'Copied!';
+          btn.textContent = 'COPIED';
           setTimeout(() => (btn.textContent = orig), 1400);
         });
       });
@@ -183,37 +200,53 @@
 
     panels.forEach((panel) => {
       const key = panel.getAttribute('data-benchmark-project');
-      const grid = panel.querySelector('.bench-grid');
-      const badge = panel.querySelector('[data-bench-status]');
       const proj = manifest?.projects?.[key];
+      const badge = panel.querySelector('[data-bench-status]');
+      const isCompact = panel.classList.contains('sys-bench-mini');
 
-      if (!proj || !grid) {
+      if (!proj) {
         if (badge) {
-          badge.textContent = 'PENDING HARDWARE RUN';
-          badge.className = 'pill pill-amber';
+          badge.textContent = 'PENDING HW RUN';
         }
         return;
       }
 
       const isMeasured = proj.status === 'verified' || proj.metrics.some((m) => m.measured !== null);
       if (badge) {
-        badge.textContent = isMeasured ? 'VERIFIED HARDWARE BENCHMARK' : 'PENDING HARDWARE RUN (ANALYTICAL)';
-        badge.className = isMeasured ? 'pill pill-emerald' : 'pill pill-amber';
+        badge.textContent = isMeasured ? 'VERIFIED HW RUN' : 'PENDING HW RUN';
+        if (!isCompact) {
+          badge.className = isMeasured ? 'spec-tag sig-ok' : 'spec-tag sig-bw';
+        }
       }
 
-      grid.innerHTML = proj.metrics
-        .map((m) => {
-          const hasVal = m.measured !== null && m.measured !== undefined;
-          const displayVal = hasVal ? `${m.measured} ${m.unit}` : `Pending run (${m.unit})`;
-          return `
-            <div class="bench-cell">
-              <div class="bench-label">${m.label}</div>
-              <div class="bench-val ${hasVal ? 'measured' : ''}">${displayVal}</div>
-              <div class="bench-note">${m.analytical_note}</div>
-            </div>
-          `;
-        })
-        .join('');
+      if (isCompact) {
+        const rowsEl = panel.querySelector('.sys-bench-rows');
+        if (!rowsEl) return;
+        rowsEl.innerHTML = proj.metrics
+          .slice(0, 3)
+          .map((m) => {
+            const hasVal = m.measured !== null && m.measured !== undefined;
+            const valText = hasVal ? `${m.measured} ${m.unit}` : `PENDING (${m.unit})`;
+            return `<div class="sys-bench-row"><span class="k">${m.label}</span><span class="v ${hasVal ? 'measured' : ''}">${valText}</span></div>`;
+          })
+          .join('');
+      } else {
+        const grid = panel.querySelector('.bench-grid');
+        if (!grid) return;
+        grid.innerHTML = proj.metrics
+          .map((m) => {
+            const hasVal = m.measured !== null && m.measured !== undefined;
+            const displayVal = hasVal ? `${m.measured} ${m.unit}` : `PENDING RUN (${m.unit})`;
+            return `
+              <div class="bench-cell">
+                <div class="bench-label">${m.label}</div>
+                <div class="bench-val ${hasVal ? 'measured' : ''}">${displayVal}</div>
+                <div class="bench-note">${m.analytical_note}</div>
+              </div>
+            `;
+          })
+          .join('');
+      }
     });
   }
 
