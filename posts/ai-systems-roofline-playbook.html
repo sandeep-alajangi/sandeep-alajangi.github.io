@@ -61,7 +61,7 @@
       <article class="monograph-stream">
         <h2>1. The 0.34% Compute Utilization Failure Mode</h2>
         <p>
-          Run an 8-billion-parameter decoder Transformer in BF16 at batch size 1 on an NVIDIA H100 SXM5 and measure Tensor Core utilization during token generation. The device has 989 TFLOP/s of dense BF16 compute, yet single-stream autoregressive decode consumes roughly <strong>3.35 TFLOP/s</strong>—just <strong>0.34%</strong> of available silicon compute. The remaining 99.66% of the systolic array sits stalled waiting on 16.06 GB of weight bytes to stream across the HBM3 bus.
+          The hardware spec sheet creates a seductive illusion: an NVIDIA H100 SXM5 advertises <strong>989 TFLOP/s</strong> of dense BF16 compute, so an 8-billion-parameter model ought to stream tokens nearly instantaneously. Strip away request batching (run at <code>B = 1</code>) and measure what physically happens during autoregressive decode: the systolic array executes roughly <strong>3.35 TFLOP/s</strong>—just <strong>0.34%</strong> of silicon capacity. The other 99.66% of the chip sits completely idle waiting on 16.06 GB of weight bytes to cross the HBM3 bus.
         </p>
         <aside class="sidenote">
           <strong>Physical Reality</strong>
@@ -197,6 +197,29 @@
         <p>
           Setting $B = 1$ with short context $S$ isolates the linear projection intensity: $I_{\text{dec}}(B{=}1) \approx 2 / b_w$, yielding <strong>1.0 FLOP/B</strong> in BF16, <strong>2.0 FLOP/B</strong> in FP8, and <strong>3.56 FLOP/B</strong> in W4A16 g32. Because $I_{\text{dec}}$ is independent of parameter count $P$, scaling from 8B to 70B leaves batch-1 decode pinned at the exact same 1.0 FLOP/B coordinate.
         </p>
+
+        <div class="worked-example">
+          <div class="worked-head">
+            <span>HAND-TRACED TINY EXAMPLE // ONE FP16 LINEAR LAYER (4096 &times; 4096)</span>
+            <span>B=1 VS B=128</span>
+          </div>
+          <pre class="worked-body">Weight matrix W : 4096 &times; 4096 FP16 = 16,777,216 params &times; 2 B = 33.55 MB (32.00 MiB)
+
+Case A &mdash; Single-stream Decode (B = 1, x shape [1, 4096] = 8 KiB):
+  FLOPs   = 2 &times; 4096 &times; 4096 &times; 1              = 33.55M FLOPs
+  HBM IO  = 33.55 MB (W) + 0.016 MB (x, y)   = 33.57 MB
+  I(B=1)  = 33.55M / 33.57M                  = 1.00 FLOP/Byte
+  H100    : HBM read takes 10.02 &mu;s | Tensor Core math takes 0.034 &mu;s (295&times; stalled)
+
+Case B &mdash; Batched Decode (B = 128, X shape [128, 4096] = 1.00 MiB):
+  FLOPs   = 2 &times; 4096 &times; 4096 &times; 128            = 4.295B FLOPs
+  HBM IO  = 33.55 MB (W, read ONCE) + 2.10 MB (X, Y) = 35.65 MB
+  I(B=128)= 4.295B / 35.65M                  = 120.5 FLOP/Byte (120&times; higher reuse)
+  H100    : HBM read takes 10.64 &mu;s | Nearly identical step time, 128&times; more tokens</pre>
+          <div class="worked-note">
+            <strong>What physically breaks if you remove batching:</strong> Every single token forces a full 33.55 MB trip across HBM for this one layer alone. Batching to <code>B = 128</code> adds only 6% extra HBM bytes while multiplying useful work by 128&times;—until KV-cache capacity runs out of VRAM.
+          </div>
+        </div>
 
         <h2>4. KV-Cache Byte Layout &amp; GQA Capacity Physics</h2>
         <p>

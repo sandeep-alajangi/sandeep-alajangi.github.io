@@ -62,7 +62,7 @@
       <article class="monograph-stream">
         <h2>1. Why Training Fleets Collapse from 85% to 35% MFU</h2>
         <p>
-          Scaling a 70B-parameter training run from 8 accelerators to 1,024 accelerators exposes three sequential tax cliffs that wipe out single-chip compute efficiency. First, running Ring-AllReduce on small gradient buckets across 1,024 ranks pays $2(N-1)\alpha = 2{,}046$ serial hop latencies per collective—turning microseconds of link latency into multi-millisecond stalls. Second, naive pipeline parallelism leaves up to half the fleet idle inside startup/flush bubbles while buffering $M$ full microbatches of activations in HBM. Third, synchronous multi-terabyte checkpoints freeze every accelerator simultaneously for minutes every hour.
+          In PyTorch, distributed training hides behind a single line—<code>dist.all_reduce(grad)</code>—creating the illusion that scaling from 8 GPUs to 1,024 GPUs is linear. Remove algorithm switching, 1F1B pipelining, or async checkpointing at 1,024 ranks and three physical walls cut effective utilization in half: Ring-AllReduce burns $2(N-1)\alpha = 2{,}046$ serial latency hops on small gradient buckets, GPipe buffers $M$ full microbatches of activations while idling in startup/flush bubbles, and synchronous multi-terabyte checkpoints halt the entire cluster for minutes every hour.
         </p>
         <aside class="sidenote">
           <strong>Clean-Room miniCCL</strong>
@@ -89,6 +89,32 @@
         <p>
           Notice the structural tradeoff encoded in Equation (1): Ring-AllReduce achieves optimal bus bandwidth $2\frac{N-1}{N}\frac{M}{\beta}$ with strictly nearest-neighbor traffic, but its $2(N-1)\alpha$ latency term scales linearly with rank count $N$. Rabenseifner Recursive Halving&ndash;Doubling cuts latency steps exponentially to $2\log_2(N)\alpha$, while incurring cross-spine contention factor $\kappa &gt; 1$ on oversubscribed multi-rail topologies at very large $M$. The intersection defines the dynamic algorithm switch threshold $M^*$.
         </p>
+
+        <div class="worked-example">
+          <div class="worked-head">
+            <span>HAND-TRACED TINY EXAMPLE // 4 RANKS RING-ALLREDUCE ON [a, b, c, d]</span>
+            <span>WHY TRAFFIC STAYS &lt; 2M</span>
+          </div>
+          <pre class="worked-body">Setup: N = 4 ranks (R0 -&gt; R1 -&gt; R2 -&gt; R3 -&gt; R0), tensor size M = 4 floats partitioned into 4 chunks (M/4 = 1 float).
+Initial state: R0=[a0,b0,c0,d0], R1=[a1,b1,c1,d1], R2=[a2,b2,c2,d2], R3=[a3,b3,c3,d3]
+
+Phase 1 &mdash; Reduce-Scatter (N - 1 = 3 ring hops; each rank sends 1 chunk and adds incoming chunk):
+  Hop 1: R0 sends a0-&gt;R1, R1 sends b1-&gt;R2, R2 sends c2-&gt;R3, R3 sends d3-&gt;R0
+  Hop 2: R0 sends d0+d3-&gt;R1, R1 sends a1+a0-&gt;R2, R2 sends b2+b1-&gt;R3, R3 sends c3+c2-&gt;R0
+  Hop 3: Final partial sums arrive -&gt; R0 holds &Sigma;b, R1 holds &Sigma;c, R2 holds &Sigma;d, R3 holds &Sigma;a (complete)
+
+Phase 2 &mdash; AllGather (N - 1 = 3 ring hops; circulate completed 1-float sums, overwrite local slot):
+  Hop 4..6: Each rank forwards its freshly received complete sum clockwise for 3 hops.
+  Final state: Every rank holds [&Sigma;a, &Sigma;b, &Sigma;c, &Sigma;d].
+
+Exact bytes transmitted per rank:
+  Reduce-Scatter : 3 &times; (M/4) = 0.75 M  |  AllGather : 3 &times; (M/4) = 0.75 M
+  Total per rank : 2 &times; ((N-1)/N) &times; M = 1.50 M bytes  (always &lt; 2M even at N = 1,024)
+  Total latency  : 2 &times; (N-1) = 6 hops at N=4, but 2,046 hops at N=1,024 -&gt; switch to RHD below M*.</pre>
+          <div class="worked-note">
+            <strong>What physically breaks if you remove chunked ring pipelining:</strong> A naive parameter-server or star reduction funnels all $(N-1)M$ bytes into a single root NIC, bottlenecking bandwidth by $O(N)$ instead of staying constant near $2M$. Conversely, keeping Ring on small payloads at $N=1{,}024$ stalls on 2,046 serial $\alpha$ hops.
+          </div>
+        </div>
 
         <!-- INTERACTIVE LAB 1: COLLECTIVES CROSSOVER -->
         <div class="viz-card" id="viz-collectives">

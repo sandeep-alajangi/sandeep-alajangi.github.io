@@ -62,7 +62,7 @@
       <article class="monograph-stream">
         <h2>1. The Cluster-Scale Colocation Coupling Penalty</h2>
         <p>
-          Even with Sarathi chunked prefill (<a href="infercore-llm-inference-from-scratch.html">ENG-001</a>), running Prefill and Decode inside identical colocated replicas couples two incompatible hardware topologies across an entire fleet. Prefill wants high compute density with minimal long-lived KV retention; Decode wants wide aggregate HBM bandwidth and large KV capacity pools. Under bursty 16K&ndash;32K agent traffic, colocated clusters either over-provision GPUs to protect TPOT or miss P99 latency targets.
+          Shipping multi-gigabyte KV caches across workers sounds backwards at first glance—why move memory over a link when you can keep everything local? Trace what physically breaks when you refuse to split Prefill and Decode across a fleet: one 16K-token agent prompt locks a GPU's Tensor Cores for ~200 ms, freezing every decoding user co-resident on that replica, while forcing compute-hungry Prefill and bandwidth-hungry Decode into the exact same Tensor Parallel topology and memory budget.
         </p>
         <aside class="sidenote">
           <strong>Disaggregation Principle</strong>
@@ -85,6 +85,31 @@
         <p>
           When $T_{\text{xfer},\ell} \le T_{\text{comp},\ell}$, $(L-1)/L$ (up to 98.7%) of transfer time overlaps underneath compute. If link congestion reverses that inequality, transfer queues diverge linearly across layers. <code>kvmesh</code> measures per-layer arrival skew from monotonic timestamps inside each wire frame and triggers an automatic <strong>Saturation Fallback</strong> to FP8 KV wire compression or local chunked decode.
         </p>
+
+        <div class="worked-example">
+          <div class="worked-head">
+            <span>HAND-TRACED TINY EXAMPLE // 4-LAYER PREFILL (20 MS COMP / LAYER)</span>
+            <span>HEALTHY 2 MS DMA VS SATURATED 40 MS DMA</span>
+          </div>
+          <pre class="worked-body">Setup: 4 Transformer layers (L0..L3), each takes 20 ms Prefill compute on Prefill worker (80 ms total).
+
+Case A &mdash; Healthy SHM/RDMA Link (2 ms KV DMA per layer; 8 ms total transfer):
+  Layer 0: Compute  0 -&gt; 20 ms | Async DMA 20 -&gt; 22 ms  (hidden inside L1 compute 20 -&gt; 40 ms)
+  Layer 1: Compute 20 -&gt; 40 ms | Async DMA 40 -&gt; 42 ms  (hidden inside L2 compute 40 -&gt; 60 ms)
+  Layer 2: Compute 40 -&gt; 60 ms | Async DMA 60 -&gt; 62 ms  (hidden inside L3 compute 60 -&gt; 80 ms)
+  Layer 3: Compute 60 -&gt; 80 ms | Async DMA 80 -&gt; 82 ms  (only final 2 ms exposed)
+  Decode starts at t = 82 ms (vs 88 ms bulk). On 28 layers, real Qwen-1.5B P-&gt;D hit 90.7% overlap.
+
+Case B &mdash; What Physically Breaks When Link Drops 20&times; (40 ms DMA &gt; 20 ms Compute):
+  Layer 0: Compute  0 -&gt; 20 ms | DMA queued 20 -&gt;  60 ms
+  Layer 1: Compute 20 -&gt; 40 ms | DMA waits  60 -&gt; 100 ms  (20 ms behind compute)
+  Layer 2: Compute 40 -&gt; 60 ms | DMA waits 100 -&gt; 140 ms  (40 ms behind compute)
+  Layer 3: Compute 60 -&gt; 80 ms | DMA waits 140 -&gt; 180 ms  (100 ms exposed backlog)
+  Result : Queue grows linearly with L; emit_timestamp_ns skew triggers Saturation Fallback.</pre>
+          <div class="worked-note">
+            <strong>What physically breaks if you remove pipelining or saturation fallback:</strong> Removing layer-wise overlap exposes the entire bulk KV transfer on top of TTFT; removing saturation fallback under a throttled link piles up an unbounded DMA queue that ruins TTFT worse than local chunked prefill.
+          </div>
+        </div>
 
         <!-- INTERACTIVE LAB 1: P->D PIPELINE -->
         <div class="viz-card" id="viz-pd-pipeline">

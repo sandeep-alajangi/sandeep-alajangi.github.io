@@ -62,7 +62,7 @@
       <article class="monograph-stream">
         <h2>1. Two Failure Modes That Break Naive LLM Runtimes</h2>
         <p>
-          Before writing a single custom kernel, a naive PyTorch or C++ autoregressive decoder fails in production along two deterministic axes. First, reserving a contiguous <code>[max_seq_len, H_kv, d_head]</code> KV buffer per request exhausts memory at low concurrency while leaving <strong>60%&ndash;80%</strong> of allocated HBM slots unused. Second, admitting a 4,096-token prompt into a continuous batch freezes every active decoding stream for <strong>150&ndash;250 ms</strong>, breaching interactive TPOT budgets.
+          From Python, an LLM runtime looks like a deceptively simple <code>for</code> loop calling matrix multiplies and appending keys and values onto a tensor. Remove paging and chunked scheduling from that loop under live traffic, and two physical walls hit immediately. First, reserving a contiguous <code>[max_seq_len, H_kv, d_head]</code> KV slab per request OOMs at low concurrency while <strong>60%&ndash;80%</strong> of reserved HBM holds zeros. Second, admitting one unchunked 4,096-token prompt locks the GPU for <strong>150&ndash;250 ms</strong>, freezing every active decode stream sharing that machine.
         </p>
         <aside class="sidenote">
           <strong>Zero Python Hot Path</strong>
@@ -140,6 +140,31 @@ class TensorView {
         <p>
           Internal waste is strictly bounded by $(B - 1)$ tokens on the final active block only—under 4% for typical generations, compared with 60%&ndash;80% under contiguous reservation. External fragmentation drops to exactly zero. When beam search or parallel sampling forks a sequence, <code>infercore</code> duplicates only the integer block table and increments each shared block's <code>ref_count</code>, deferring physical copies until a forked sequence appends into a shared tail block (<strong>Copy-on-Write</strong>).
         </p>
+
+        <div class="worked-example">
+          <div class="worked-head">
+            <span>HAND-TRACED TINY EXAMPLE // 4-BLOCK KV POOL (BLOCK_SIZE = 16, 64 SLOTS)</span>
+            <span>CONTIGUOUS VS PAGED + COW</span>
+          </div>
+          <pre class="worked-body">Workload: R0 = 18 tokens, R1 = 19 tokens (both share a 16-token system prompt; max_seq_len = 32)
+
+1. Contiguous Pre-Allocation (must reserve 2 contiguous blocks = 32 slots per request):
+   Pool: [ R0: 16/16 | R0: 2/16 (14 idle) | R1: 16/16 | R1: 3/16 (13 idle) ]
+   Result: 64/64 slots pinned, 27 slots wasted (42.2%), system prompt stored TWICE.
+           Next arriving request R2 -&gt; IMMEDIATE OOM despite 27 empty token slots.
+
+2. infercore Paged Block Table + Copy-on-Write:
+   Physical Pool:
+     P00 = [SYS 16/16]  ref=2 (shared zero-copy by R0 &amp; R1)
+     P01 = [R0  2/16]   ref=1 (private tail for R0)
+     P02 = [R1  3/16]   ref=1 (private tail for R1)
+     P03 = [FREE 0/16]  ref=0 (available immediately for R2)
+   Block Tables: R0 -&gt; [L0-&gt;P00*, L1-&gt;P01]  |  R1 -&gt; [L0-&gt;P00*, L1-&gt;P02]
+   Result: 3/4 blocks used (25% headroom left for R2), 0 duplicate prompt bytes, 0 external waste.</pre>
+          <div class="worked-note">
+            <strong>What physically breaks if you remove Copy-on-Write paging:</strong> Every parallel beam or shared-system-prompt tenant duplicates the same prefix KV pages and pre-reserves worst-case sequence lengths, cutting maximum serving batch size <em>B</em> by 3&ndash;5&times; and locking decode far to the left of the roofline ridge.
+          </div>
+        </div>
 
         <!-- INTERACTIVE LAB 1: PAGED KV -->
         <div class="viz-card" id="viz-paged-kv">
@@ -273,10 +298,17 @@ class TensorView {
           <div class="viz-footnote" id="cp-footnote"></div>
         </div>
 
-        <h2>7. Live <code>/inferz</code> Profiler &amp; Empirical Benchmark Feed</h2>
+        <h2>7. Live <code>/inferz</code> Profiler, Real Metal Sync Scar &amp; Benchmarks</h2>
         <p>
           Every scheduler tick writes a fixed-size telemetry sample into a lock-free ring exposed at <code>GET /inferz</code> and exportable as a Perfetto Chrome Trace JSON. Each step records phase breakdown, KV occupancy, Radix hit ratio, wall duration, achieved FLOP/s, and achieved memory GB/s—attributing steps directly to compute, bandwidth, or launch overhead.
         </p>
+
+        <div class="callout callout-orange">
+          <div class="callout-title">Real Profiling Scar on Apple M5 Pro: Why Per-Op GPU Sync Destroyed 79% of Decode</div>
+          <p>
+            Our first Metal MSL backend encoded each GEMV, RMSNorm, and RoPE kernel in its own command buffer and called <code>waitUntilCompleted</code> between ops. On Qwen2.5-1.5B, the GPU kernels took only ~11 ms per token, yet host&harr;GPU synchronization burned <strong>42&ndash;60 ms</strong> of dead air—pinning INT4 decode at <code>14.1 tok/s</code> (<code>70.9 ms</code> TPOT) and INT8 at <code>18.5 tok/s</code> (<code>54.0 ms</code>). Fusing all 28 layers into a single batched Metal command buffer (<code>metal_msl_single_cmdbuf</code>) with a single completion barrier cut INT4 TPOT by <strong>9.85&times;</strong> to <strong><code>7.20 ms</code> (<code>139.0 tok/s</code>)</strong> and lifted Qwen2.5-7B FP16 decode to <strong><code>262.3 GB/s</code></strong> (<strong>96.1%</strong> of the 273 GB/s roofline baseline).
+          </p>
+        </div>
 
         <div class="bench-panel" data-benchmark-project="infercore">
           <div class="bench-head">
